@@ -1,6 +1,6 @@
 # the station
 
-The homepage (`/`) is a 3D metro station drawn over the regular page. This folder makes its pictures; `static/station` shows them.
+`/station/` is a 3D metro station you can walk around. It is not linked from the rest of the site. This folder makes its pictures; `static/station` shows them.
 
 - `station.py`, `lib.py`: the model. Three places: `dead` (flooded), `live` (the same station, open) and `ride` (inside the train).
 - `render.py`, `panos.py`: lights, camera spots, and a path-traced 360 from every spot. `_e` is standing there. `_m` is the same spot mirrored below the water, which is what the *other* station's water reflects.
@@ -18,5 +18,5 @@ Then bump `station_version` in `config.toml` so browsers fetch the new files.
 
 Moving a camera spot means changing it in both `render.py` (`NODES`) and `static/station/engine.js` (`S.NODES`).
 
-The site part: `engine.js` draws, `sound.js` plays, `station.js` is walking around and what each object links to. Card text lives in `templates/station.html`.
-`/?stationdebug&w=live&n=edge` starts at a given spot. `/?plain` is always the regular page.
+The site part: `engine.js` draws, `sound.js` plays, `station.js` is walking around and what each object links to. Card text lives in `templates/station_page.html`.
+`/station/?stationdebug&w=live&n=edge` starts at a given spot.

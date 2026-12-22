@@ -1,14 +1,28 @@
+{% extends "base.html" %}
+
+{# /station/: a 3d metro station you can walk around (static/station draws it, station-src renders it). not linked from the
+   rest of the site. no js or no webgl2 → the short page at the bottom instead. #}
+{% block title %}the station{% endblock title %}
+
+{% block head %}
+    <meta name="robots" content="noindex">
+    <link rel="stylesheet" href="{{ get_url(path="station/station.css", cachebust=true) }}">
+    <script>if (window.WebGL2RenderingContext) document.documentElement.classList.add("station-on");</script>
+{% endblock head %}
+
+{% block top %}
+{% set home = get_section(path="_index.md") %}
 <div id="station" data-world="dead" role="region" aria-label="lost in the haze: a flooded metro station you can walk around. every page of the site is also in the system map.">
     <canvas id="st-view" aria-hidden="true"></canvas>
     <div id="st-spots"></div>
 
     <div id="st-load" aria-hidden="true"><p>lost in the haze</p><i></i></div>
 
-    <a id="st-name" href="{{ get_url(path="/") }}?plain">lost in the haze</a>
+    <a id="st-name" href="{{ get_url(path="/") }}">lost in the haze</a>
     <div id="st-tools">
         <button type="button" id="st-mapbtn">map</button>
         <button type="button" id="st-sound" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3L10.5 4v12L6 12.5H3z"/><path class="w" d="M13 7.2c1.6 1.4 1.6 4.2 0 5.6M15.3 5c3 2.7 3 7.3 0 10"/><path class="x" d="M13.2 7.8l4 4.4m0-4.4l-4 4.4"/></svg><span>sound off</span></button>
-        <button type="button" id="st-plain">regular site</button>
+        <a id="st-plain" href="{{ get_url(path="/") }}">regular site</a>
     </div>
 
     <p id="st-say" role="status" aria-live="polite"></p>
@@ -42,7 +56,7 @@
                 <text x="776" y="424" font-size="44" font-weight="700">Haze</text><text x="776" y="456" font-size="22">you are here</text>
             </g>
             <g class="stops" fill="#231815" font-size="38" font-weight="700">
-                <a href="{{ get_url(path="/") }}?plain#logs"><rect x="150" y="280" width="190" height="96" fill="transparent"/><text x="230" y="326" text-anchor="middle">Logs</text><text class="sub" x="230" y="357" font-size="22" font-weight="400" text-anchor="middle">writing</text></a>
+                <a href="{{ get_url(path="/") }}#logs"><rect x="150" y="280" width="190" height="96" fill="transparent"/><text x="230" y="326" text-anchor="middle">Logs</text><text class="sub" x="230" y="357" font-size="22" font-weight="400" text-anchor="middle">writing</text></a>
                 <a href="{{ get_url(path="@/pages/now.md") }}"><rect x="370" y="150" width="170" height="80" fill="transparent"/><text x="450" y="182" text-anchor="middle">Now</text><text class="sub" x="450" y="212" font-size="22" font-weight="400" text-anchor="middle">lately</text></a>
                 <a href="{{ get_url(path="@/pages/about.md") }}"><rect x="752" y="760" width="220" height="86" fill="transparent"/><text x="762" y="800">About</text><text class="sub" x="762" y="831" font-size="22" font-weight="400">hazel</text></a>
                 <a href="{{ get_url(path="horloge") }}"><rect x="180" y="520" width="240" height="96" fill="transparent"/><text x="300" y="566" text-anchor="middle">Horloge</text><text class="sub" x="300" y="597" font-size="22" font-weight="400" text-anchor="middle">decimal time</text></a>
@@ -58,13 +72,13 @@
 {
     "base": "{{ get_url(path="station") | safe }}/",
     "v": "{{ config.extra.station_version }}",
-    "posts": [{% for page in section.pages %}{"title": {{ page.title | json_encode() | safe }}}{% if not loop.last %}, {% endif %}{% endfor %}],
+    "posts": [{% for page in home.pages %}{"title": {{ page.title | json_encode() | safe }}}{% if not loop.last %}, {% endif %}{% endfor %}],
     "cards": {
         "about": {"title": "hazel", "text": "hi. this is a place for whatever i’m working on and thinking about.", "go": "about", "href": "{{ get_url(path="@/pages/about.md") | safe }}"},
         "now": {"title": "it’s for you", "text": "what i’m reading, making and running lately. there’s a section about my phone.", "go": "now", "href": "{{ get_url(path="@/pages/now.md") | safe }}"},
         "horloge": {"title": "this clock is right", "text": "", "go": "horloge républicaine", "href": "{{ get_url(path="horloge") | safe }}"},
         "sparrows": {"title": "field notes", "text": "a whole lab for telling small brown birds apart, by eye and by ear.", "go": "sparrow lab", "href": "{{ get_url(path="sparrows") | safe }}"},
-        "logs": {"title": "logs", "text": "{% if section.pages %}{{ section.pages | length }} so far. take one.{% else %}posts forthcoming, eventually.{% endif %}", "go": "read", "href": "{{ get_url(path="/") | safe }}?plain#logs"},
+        "logs": {"title": "logs", "text": "{% if home.pages %}{{ home.pages | length }} so far. take one.{% else %}posts forthcoming, eventually.{% endif %}", "go": "read", "href": "{{ get_url(path="/") | safe }}#logs"},
         "arrivals": {"title": "next train", "text": "this board only does this line. for trains that exist, i made transferhero: dc metro transfers with live car positions.", "go": "transferhero.app ↗", "href": "https://transferhero.app", "out": true}
     }
 }
@@ -72,3 +86,10 @@
 <script>
 if (document.documentElement.classList.contains("station-on")) ["{{ get_url(path="station/engine.js", cachebust=true) | safe }}", "{{ get_url(path="station/sound.js", cachebust=true) | safe }}", "{{ get_url(path="station/station.js", cachebust=true) | safe }}"].forEach(function (u) { var s = document.createElement("script"); s.src = u; s.async = false; document.head.appendChild(s); });
 </script>
+{% endblock top %}
+
+{% block content %}
+<section class="intro">
+    <p>there’s a flooded metro station here, but this browser can’t draw it (it needs javascript and webgl 2). everything else on the site still works.</p>
+</section>
+{% endblock content %}
