@@ -5,8 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}{{ config.title }}{% endblock title %}</title>
     <link rel="stylesheet" href="{{ get_url(path="style.css") }}">
+    {% block head %}{% endblock head %}
 </head>
 <body>
+{% block top %}{% endblock top %}
     <header>
         <h1><a href="{{ get_url(path="@/_index.md") }}">{{ config.title }}</a></h1>
         <nav>
@@ -14,6 +16,7 @@
               <a href="{{ get_url(path="@/pages/now.md") }}">now</a>
               <a href="{{ get_url(path="horloge") }}">horloge</a>
               <a href="{{ get_url(path="sparrows") }}">sparrows</a>
+              <a href="{{ get_url(path="/") }}?station">the station</a>
         </nav>
     </header>
 

@@ -1,0 +1,74 @@
+<div id="station" data-world="dead" role="region" aria-label="lost in the haze: a flooded metro station you can walk around. every page of the site is also in the system map.">
+    <canvas id="st-view" aria-hidden="true"></canvas>
+    <div id="st-spots"></div>
+
+    <div id="st-load" aria-hidden="true"><p>lost in the haze</p><i></i></div>
+
+    <a id="st-name" href="{{ get_url(path="/") }}?plain">lost in the haze</a>
+    <div id="st-tools">
+        <button type="button" id="st-mapbtn">map</button>
+        <button type="button" id="st-sound" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3L10.5 4v12L6 12.5H3z"/><path class="w" d="M13 7.2c1.6 1.4 1.6 4.2 0 5.6M15.3 5c3 2.7 3 7.3 0 10"/><path class="x" d="M13.2 7.8l4 4.4m0-4.4l-4 4.4"/></svg><span>sound off</span></button>
+        <button type="button" id="st-plain">regular site</button>
+    </div>
+
+    <p id="st-say" role="status" aria-live="polite"></p>
+
+    <aside id="st-card" aria-label="what you found">
+        <button type="button" aria-label="put it back">&times;</button>
+        <h2></h2>
+        <p></p>
+        <a href="{{ get_url(path="/") }}">open</a>
+    </aside>
+
+    <dialog id="st-map" aria-label="system map">
+        <button type="button" aria-label="close map">&times;</button>
+        <svg viewBox="0 0 1440 1040" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" role="img" aria-label="Haze system map">
+            <rect width="1440" height="1040" fill="#fff"/>
+            <path d="M-20 700C160 640 250 760 420 742S640 560 800 640s210 250 380 262 210-70 280-60v220H-20z" fill="#cfe6ee"/>
+            <path d="M-20 700C160 640 250 760 420 742S640 560 800 640s210 250 380 262 210-70 280-60" fill="none" stroke="#a9d2df" stroke-width="5"/>
+            <path d="M1010 60h250q40 0 40 40v110q0 40-40 40h-170q-20 0-34-14l-72-72q-14-14-14-34V100q0-40 40-40z" fill="#dbe9cd"/>
+            <g fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="34">
+                <path d="M190 250H480q26 0 44 18L700 444q20 20 20 46V850" stroke="#bf0d3e"/>
+                <path d="M190 490H1010q26 0 44-18l96-96q18-18 18-44V210" stroke="#ed8b00"/>
+                <path d="M720 850q0 40 40 40h330q26 0 44 18l40 40" stroke="#919d9d" stroke-dasharray="2 52" opacity=".9"/>
+            </g>
+            <g fill="#fff" stroke="#111" stroke-width="9">
+                <circle cx="230" cy="250" r="19"/><circle cx="450" cy="250" r="19"/><circle cx="720" cy="800" r="19"/>
+                <circle cx="300" cy="490" r="19"/><circle cx="960" cy="490" r="19"/><circle cx="1168" cy="250" r="19"/>
+                <circle cx="720" cy="490" r="34"/><circle cx="720" cy="490" r="17"/>
+            </g>
+            <g fill="#231815">
+                <text x="120" y="118" font-size="66" font-weight="700">Haze</text><text x="120" y="160" font-size="26">System Map</text>
+                <text x="776" y="424" font-size="44" font-weight="700">Haze</text><text x="776" y="456" font-size="22">you are here</text>
+            </g>
+            <g class="stops" fill="#231815" font-size="38" font-weight="700">
+                <a href="{{ get_url(path="/") }}?plain#logs"><rect x="150" y="280" width="190" height="96" fill="transparent"/><text x="230" y="326" text-anchor="middle">Logs</text><text class="sub" x="230" y="357" font-size="22" font-weight="400" text-anchor="middle">writing</text></a>
+                <a href="{{ get_url(path="@/pages/now.md") }}"><rect x="370" y="150" width="170" height="80" fill="transparent"/><text x="450" y="182" text-anchor="middle">Now</text><text class="sub" x="450" y="212" font-size="22" font-weight="400" text-anchor="middle">lately</text></a>
+                <a href="{{ get_url(path="@/pages/about.md") }}"><rect x="752" y="760" width="220" height="86" fill="transparent"/><text x="762" y="800">About</text><text class="sub" x="762" y="831" font-size="22" font-weight="400">hazel</text></a>
+                <a href="{{ get_url(path="horloge") }}"><rect x="180" y="520" width="240" height="96" fill="transparent"/><text x="300" y="566" text-anchor="middle">Horloge</text><text class="sub" x="300" y="597" font-size="22" font-weight="400" text-anchor="middle">decimal time</text></a>
+                <a href="{{ get_url(path="sparrows") }}"><rect x="850" y="520" width="220" height="96" fill="transparent"/><text x="960" y="566" text-anchor="middle">Sparrows</text><text class="sub" x="960" y="597" font-size="22" font-weight="400" text-anchor="middle">small brown birds</text></a>
+                <a href="https://transferhero.app" target="_blank" rel="noopener"><rect x="1190" y="205" width="240" height="96" fill="transparent"/><text x="1204" y="246" font-size="34">Transfer</text><text x="1204" y="282" font-size="34">Hero &#8599;</text></a>
+            </g>
+            <g fill="#231815" font-size="22"><text x="1010" y="978" font-style="italic" fill="#5b6a6a">service continues below</text></g>
+            <a href="{{ get_url(path="station/credits.html") }}"><text x="40" y="1004" font-size="22" fill="#231815" text-decoration="underline">Credits</text></a>
+        </svg>
+    </dialog>
+</div>
+<script type="application/json" id="station-data">
+{
+    "base": "{{ get_url(path="station") | safe }}/",
+    "v": "{{ config.extra.station_version }}",
+    "posts": [{% for page in section.pages %}{"title": {{ page.title | json_encode() | safe }}}{% if not loop.last %}, {% endif %}{% endfor %}],
+    "cards": {
+        "about": {"title": "hazel", "text": "hi. this is a place for whatever i’m working on and thinking about.", "go": "about", "href": "{{ get_url(path="@/pages/about.md") | safe }}"},
+        "now": {"title": "it’s for you", "text": "what i’m reading, making and running lately. there’s a section about my phone.", "go": "now", "href": "{{ get_url(path="@/pages/now.md") | safe }}"},
+        "horloge": {"title": "this clock is right", "text": "", "go": "horloge républicaine", "href": "{{ get_url(path="horloge") | safe }}"},
+        "sparrows": {"title": "field notes", "text": "a whole lab for telling small brown birds apart, by eye and by ear.", "go": "sparrow lab", "href": "{{ get_url(path="sparrows") | safe }}"},
+        "logs": {"title": "logs", "text": "{% if section.pages %}{{ section.pages | length }} so far. take one.{% else %}posts forthcoming, eventually.{% endif %}", "go": "read", "href": "{{ get_url(path="/") | safe }}?plain#logs"},
+        "arrivals": {"title": "next train", "text": "this board only does this line. for trains that exist, i made transferhero: dc metro transfers with live car positions.", "go": "transferhero.app ↗", "href": "https://transferhero.app", "out": true}
+    }
+}
+</script>
+<script>
+if (document.documentElement.classList.contains("station-on")) ["{{ get_url(path="station/engine.js", cachebust=true) | safe }}", "{{ get_url(path="station/sound.js", cachebust=true) | safe }}", "{{ get_url(path="station/station.js", cachebust=true) | safe }}"].forEach(function (u) { var s = document.createElement("script"); s.src = u; s.async = false; document.head.appendChild(s); });
+</script>

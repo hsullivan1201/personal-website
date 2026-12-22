@@ -1,0 +1,85 @@
+/* the station. brown, white, helvetica: the only correct palette for a metro. */
+#station { display: none; }
+.station-on { background: #07090a; padding: 0; }
+.station-on, .station-on body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+.station-on body { max-width: none; padding: 0; margin: 0; display: block; }
+.station-on body > header, .station-on body > main { display: none; }
+.station-on #station { display: block; }
+#station {
+    --brown: #3b2a21; --ink: #f6f1e8; --amber: #ffb35c;
+    position: fixed; inset: 0; overflow: hidden; background: #07090a; color: var(--ink);
+    font: 500 15px/1.35 "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none;
+    transition: opacity .42s;
+}
+#station.leaving { opacity: 0; }
+#station p, #station h2 { margin: 0; text-align: left; hyphens: none; border: 0; }
+#station button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+#station a, #station a:visited { color: inherit; }
+#st-view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#station.drag #st-view { cursor: grabbing !important; }
+#station :focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+
+/* loading: a dark platform, then a light coming */
+#st-load { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; background: #07090a; transition: opacity .6s, visibility 0s .6s; }
+#st-load.gone { opacity: 0; visibility: hidden; }
+#st-load p { font-size: clamp(20px, 3vw, 30px); font-weight: 700; letter-spacing: -.01em; }
+#st-load i { width: 150px; height: 3px; background: linear-gradient(90deg, transparent, var(--amber), transparent) no-repeat -60px 0 / 60px 100% #ffffff1f; animation: st-run 1.3s linear infinite; }
+@keyframes st-run { to { background-position: 170px 0; } }
+
+/* the sign over the stairs */
+#st-name, #st-tools > button { background: var(--brown); box-shadow: 0 2px 14px #0006; }
+#st-name { position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); padding: 9px 14px 14px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; text-decoration: none; background: linear-gradient(90deg, #bf0d3e 0 16.6%, #ed8b00 0 33.3%, #009cde 0 50%, #00b140 0 66.6%, #ffd100 0 83.3%, #919d9d 0) no-repeat 0 100% / 100% 4px var(--brown); }
+#station #st-name:hover { background-color: #553d30; }
+#st-tools { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); display: flex; gap: 8px; }
+#station #st-tools > button { padding: 9px 13px; font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 7px; transition: background .15s; }
+#station #st-tools > button:hover { background: #553d30; }
+#station #st-plain { background: var(--ink); color: #2a1d16; }
+#station #st-plain:hover { background: #fff; }
+#st-sound svg { width: 17px; height: 17px; fill: currentColor; }
+#st-sound path + path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+#st-sound[aria-pressed="false"] .w, #st-sound[aria-pressed="true"] .x { display: none; }
+
+/* things you can touch */
+#st-spots { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#station .st-spot, #station .st-walk { position: absolute; left: 0; top: 0; pointer-events: auto; transition: opacity .35s; }
+#station .st-spot { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+.st-spot i { position: absolute; left: 50%; top: 50%; width: 11px; height: 11px; margin: -5.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #0005, 0 0 16px 4px #ffd9a08c; animation: st-dot 2.8s ease-in-out infinite; transition: width .16s, height .16s, margin .16s; }
+.st-spot.wet i { background: #ffc06a; box-shadow: 0 0 0 2px #0005, 0 0 22px 6px #ffa53a99; }
+@keyframes st-dot { 50% { transform: scale(.72); } }
+.st-spot:hover i, .st-spot:focus-visible i { width: 17px; height: 17px; margin: -8.5px; animation: none; }
+.st-spot span { position: absolute; left: 40px; top: 50%; transform: translate(-6px, -50%); white-space: nowrap; padding: 6px 10px; background: var(--brown); font-weight: 600; font-size: 14px; opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none; }
+.st-spot.flip span { left: auto; right: 40px; transform: translate(6px, -50%); }
+#station .st-spot:is(:hover, :focus-visible, .near) span { opacity: 1; transform: translate(0, -50%); }
+#station .st-walk { width: 72px; height: 72px; }
+.st-walk svg { width: 100%; height: 100%; fill: #fff2; stroke: #fff; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px #000a); opacity: .72; transition: opacity .15s, fill .15s; }
+.st-walk path { fill: none; stroke-width: 3; }
+.st-walk:hover svg, .st-walk:focus-visible svg { opacity: 1; fill: #ffb35c66; }
+#station .off { opacity: 0; pointer-events: none; }
+
+/* words */
+#station #st-say { position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translate(-50%, 6px); max-width: calc(100vw - 32px); padding: 9px 15px; background: #0b0c0de0; font-size: 16px; text-align: center; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; }
+#station #st-say.on { opacity: 1; transform: translate(-50%, 0); }
+
+#station #st-card { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); left: auto; width: min(340px, calc(100vw - 32px)); margin: 0; padding: 20px 20px 18px; border: 0; background: #f4eee0; color: #221813; float: none; box-shadow: 0 14px 50px #000a; opacity: 0; visibility: hidden; transform: translateY(14px); transition: opacity .22s, transform .22s, visibility 0s .22s; font-size: 16px; line-height: 1.45; }
+#station #st-card.on { opacity: 1; visibility: visible; transform: none; transition: opacity .22s, transform .22s; }
+#station #st-card h2 { font-size: 24px; font-weight: 700; line-height: 1.1; letter-spacing: -.015em; color: #221813; padding-right: 30px; margin-bottom: 8px; }
+#station #st-card p { margin-bottom: 16px; }
+#station #st-card a { display: inline-block; padding: 9px 15px; background: #221813; color: #fff; font-weight: 600; text-decoration: none; }
+#station #st-card a:hover { background: #bf0d3e; }
+#station #st-card button { position: absolute; right: 6px; top: 6px; width: 40px; height: 40px; font-size: 26px; line-height: 1; }
+
+#station dialog { position: fixed; inset: 0; margin: auto; padding: 0; border: 14px solid var(--brown); width: min(1040px, calc(100vw - 24px), calc((100dvh - 24px) * 1.385)); height: fit-content; max-width: none; max-height: none; background: #fff; box-shadow: 0 20px 90px #000c; }
+#station dialog::backdrop { background: #050708b8; }
+#station dialog svg { display: block; width: 100%; height: auto; }
+#station dialog > button { position: absolute; right: 8px; top: 8px; width: 44px; height: 44px; font-size: 32px; line-height: 1; color: #231815; }
+#station .stops a { cursor: pointer; background: none; text-decoration: none; }
+#station .stops a:is(:hover, :focus-visible) text:not(.sub) { fill: #bf0d3e; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+
+@media (max-width: 620px) {
+    #station #st-tools > button { padding: 9px 11px; font-size: 14px; }
+    #st-sound span { display: none; }
+    #station #st-name { font-size: 15px; padding: 9px 11px 13px; }
+    #station .st-walk { width: 64px; height: 64px; }
+}
+@media (max-width: 400px) { #station #st-tools { gap: 5px; } #station #st-name { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { #station *, #station { animation: none !important; } }
