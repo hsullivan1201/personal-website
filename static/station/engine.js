@@ -1,5 +1,5 @@
 /* the station, part 1: drawing it.
-   every spot is a path-traced 360 (see /deepend-src). the photo is projected back onto a rough mesh of the station from the
+   every spot is a path-traced 360 (see /station-src). the photo is projected back onto a rough mesh of the station from the
    point it was "taken", so standing still is exact and walking has real parallax. the water is the only live geometry:
    it reflects the *other* station, sampled from a second 360 taken from the mirrored eye, as far below the surface as you are above. */
 "use strict";
@@ -56,23 +56,26 @@ vec4 koi(vec2 p,vec4 f,vec4 k){vec2 d=p-f.xy;float c=cos(f.z),s=sin(f.z);vec2 q=
  float fin=smoothstep(.012,-.01,abs(abs(q.y)-w-.03-.02*sin(f.w))-.03)*smoothstep(.04,.10,u)*smoothstep(.24,.15,u);
  float spot=smoothstep(.45,.56,vn(q*7.+k.x*31.));vec3 a=vec3(1.,.93,.82),b=mix(vec3(1.,.33,.05),vec3(1.,.66,.12),k.y);vec3 col=mix(a,b,k.z>.5?1.:spot);col*=.72+.28*smoothstep(w,0.,abs(q.y));
  return vec4(col,max(body,.55*max(tail,fin)));}
+/* the night outside the far end: same gradient and moon as the render */
+vec3 night(vec3 P,vec3 d){vec3 c=mix(vec3(.223,.318,.482),vec3(.067,.129,.29),smoothstep(0.,.15,d.z));c=mix(c,vec3(.03,.06,.18),smoothstep(.15,.6,d.z));vec3 v=vec3(-3.5,204.,8.6)-P;float b=dot(v,d);return mix(c,vec3(.86,.83,.77),b>0.?smoothstep(13.2,11.8,sqrt(max(0.,dot(v,v)-b*b))):0.);}
 void main(){vec3 V=vP-uC;float dist=length(V);V/=dist;vec3 mA=vP-uNA,mB=vP-uNB;
  vec2 msk=vec2(eq(uKA,mA).r,uMix>.001?eq(uKB,mB).r:0.);float m=mix(msk.x,msk.y,uMix);if(m<.004)discard;
  vec2 g=grad(vP.xy+(uRide>.5?vec2(0.,uT*7.):vec2(0.)),dist);if(uSimOn>.5){vec2 uv=(vP.xy-uBox.xy)/uBox.zw;if(all(greaterThan(uv,vec2(.004)))&&all(lessThan(uv,vec2(.996)))){vec2 px=1./vec2(textureSize(uSim,0));float l=texture(uSim,uv-vec2(px.x,0)).r,r=texture(uSim,uv+vec2(px.x,0)).r,d=texture(uSim,uv-vec2(0,px.y)).r,u=texture(uSim,uv+vec2(0,px.y)).r;g+=vec2(r-l,u-d)*2.6;}}
- bool sea=uRide>.5||(uDead<.5&&vP.y>74.);if(sea)g*=1.+min(dist*.01,2.);
+ float sea=uRide>.5?1.:uDead>.5?0.:smoothstep(60.,75.,vP.y);g*=1.+sea*min(dist*.01,2.);
  vec3 N=normalize(vec3(-g*.16,1.));float cosT=max(dot(-V,N),0.);
  /* reflection */
- vec3 Rv=reflect(V,N);Rv.z=abs(Rv.z)+.002;vec3 refl;
- if(sea){vec3 M0=reflect(V,vec3(0,0,1));refl=vec3(0);float rough=.05+.10*smoothstep(0.,60.,dist);vec2 sg=g/(1.+dist*.02);float gl=vn(vec2(vP.x*.5,vP.y*1.6+uT*.4))*.6+vn(vec2(vP.x*1.7,vP.y*4.-uT*.7))*.4;
-  for(int i=0;i<7;i++){float k=(float(i)-3.)/3.;vec3 r2=normalize(vec3(M0.x+sg.x*.10+k*.012,M0.y,max(.012,M0.z+sg.y*.12+(k+.9)*rough*(.4+gl))));refl+=(uRide>.5?eq(uMA,r2):eq(uA,r2)).rgb;}refl*=.15*(.72+.6*gl);}
- else{vec3 cA=vec3(uNA.xy,2.*uW-uNA.z),cB=vec3(uNB.xy,2.*uW-uNB.z);float reach=3.5;vec3 bend=(Rv-reflect(V,vec3(0,0,1)))*reach;refl=eq(uMA,vP+bend-cA).rgb;if(uMix>.001)refl=mix(refl,eq(uMB,vP+bend-cB).rgb,uMix);refl*=uDead>.5?1.18:.95;}
+ vec3 Rv=reflect(V,N);Rv.z=abs(Rv.z)+.002;vec3 refl=vec3(0),open=vec3(0);
+ if(sea>.001){vec3 M0=reflect(V,vec3(0,0,1));float rough=.05+.10*smoothstep(0.,60.,dist);vec2 sg=g/(1.+dist*.02);float gl=vn(vec2(vP.x*.5,vP.y*1.6+uT*.4))*.6+vn(vec2(vP.x*1.7,vP.y*4.-uT*.7))*.4;
+  for(int i=0;i<7;i++){float k=(float(i)-3.)/3.;vec3 r2=normalize(vec3(M0.x+sg.x*.10+k*.012,M0.y,max(.012,M0.z+sg.y*.12+(k+.9)*rough*(.4+gl))));open+=uRide>.5?eq(uMA,r2).rgb:night(vec3(uC.xy,0.),r2);}open*=.15*(.72+.6*gl);}
+ if(sea<.999){vec3 cA=vec3(uNA.xy,2.*uW-uNA.z),cB=vec3(uNB.xy,2.*uW-uNB.z);float reach=3.5;vec3 bend=(Rv-reflect(V,vec3(0,0,1)))*reach;refl=eq(uMA,vP+bend-cA).rgb;if(uMix>.001)refl=mix(refl,eq(uMB,vP+bend-cB).rgb,uMix);refl*=uDead>.5?1.18:.95;}
+ refl=mix(refl,open,sea);
  /* what's under it */
  vec3 Tv=normalize(V+vec3(g*.07,0.));vec3 under=eq(uA,mix(mA,mA+Tv*2.,.5)+vec3(g*.10,0.)).rgb;if(uMix>.001)under=mix(under,eq(uB,mB+vec3(g*.10,0.)).rgb,uMix);
  float path=2.75/max(-Tv.z,.12);vec3 tr=exp(-path*(uDead>.5?vec3(.62,.20,.22):vec3(.50,.22,.16)));vec3 deep=uDead>.5?vec3(.004,.040,.044):vec3(.010,.045,.070);
  if(uDead>.5){vec2 fp=vP.xy+Tv.xy/max(-Tv.z,.12)*2.6;under*=.75+1.5*caustic(fp*.8,uT);}
  vec3 col=mix(deep,under,tr);
  if(uDead>.5&&uRide<.5){float dz=.42;vec2 fp=vP.xy+Tv.xy/max(-Tv.z,.18)*dz+g*.05;for(int i=0;i<6;i++){vec4 sh=koi(fp+vec2(.12,-.1),uFish[i],uFishB[i]);col*=1.-.35*sh.a;vec4 k=koi(fp,uFish[i],uFishB[i]);col=mix(col,k.rgb*vec3(.62,.70,.62)*.85,k.a*.9);}}
- float R0=uDead>.5?.34:.16;if(sea)R0=.10;float F=R0+(1.-R0)*pow(1.-cosT,uDead>.5?2.2:3.2);
+ float R0=uDead>.5?.34:.16;R0=mix(R0,.10,sea);float F=R0+(1.-R0)*pow(1.-cosT,uDead>.5?2.2:3.2);
  col=mix(col,refl,clamp(F,0.,1.));
  col+=pow(max(0.,1.-abs(length(g)-.9)),6.)*.02;
  col=haze(col,vP)+shaft(vP);o=vec4(col,m);}`;
@@ -148,7 +151,7 @@ S.boot = function (canvas) {
   function mesh(arr, attrs) { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); const st = attrs.reduce((a, x) => a + x[1], 0) * 4; let o = 0; for (const [l, n] of attrs) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, st, o); o += n * 4; } gl.bindVertexArray(null); return { vao, buf, n: arr.length / (st / 4) }; }
   const grid = (x0, x1, y0, y1, z) => mesh([x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z], [[0, 3]]);
   const big = 900, sky = mesh([[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]].length ? [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 5, 1, 0, 4, 5, 1, 6, 2, 1, 5, 6, 2, 7, 3, 2, 6, 7, 3, 4, 0, 3, 7, 4].flatMap((i) => [(((i & 3) === 1 || (i & 3) === 2) ? 1 : -1) * big, ((i & 2) ? 1 : -1) * big, (i & 4 ? 1 : -1) * big]) : [], [[0, 3]]);
-  const pool = grid(-4.32, 4.32, -6, 74, S.W), sea = grid(-850, 850, 74, 850, S.W), rideSea = grid(-850, 850, -850, 850, -1.15);
+  const pool = grid(-4.32, 4.32, -6, 74, S.W), sea = grid(-850, 850, 72, 850, S.W), rideSea = grid(-850, 850, -850, 850, -1.15);
   const texMesh = { pool, sea, rideSea };
   // ---- targets
   let W = 0, H = 0, main, blA, blB;
@@ -215,7 +218,7 @@ S.boot = function (canvas) {
     for (const m of view.w === "ride" ? [rideSea] : view.w === "live" ? [sea, pool] : [pool]) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n); } gl.enable(gl.DEPTH_TEST);
     // live pictures
     pr = P.quad; u = pr.u; common(pr, t); bind(1, (mix > .5 ? b : a).eye || grey, u.uA); gl.uniform3fv(u.uNA, (mix > .5 ? b : a).p);
-    for (const q of quads) { if (q.worlds && !q.worlds.includes(view.w)) continue; const al = q.alphaFn ? q.alphaFn(view.w, t) : q.alpha; if (al <= 0) continue; const n = q.normal; if (n) { const c = q.centre; if ((cam.p[0] - c[0]) * n[0] + (cam.p[1] - c[1]) * n[1] + (cam.p[2] - c[2]) * n[2] < 0) continue; } if (q.glow) gl.blendFunc(gl.ONE, gl.ONE); else gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); bind(0, q.tex, u.uTex); gl.uniform1f(u.uMode, q.glow ? 1 : 0); gl.uniform1f(u.uGain, q.gain || 1); gl.uniform1f(u.uAlpha, al); gl.bindVertexArray(q.m.vao); gl.drawArrays(gl.TRIANGLES, 0, q.m.n); }
+    for (const q of quads) { if (!(q.worlds || ["dead", "live"]).includes(view.w)) continue; const al = q.alphaFn ? q.alphaFn(view.w, t) : q.alpha; if (al <= 0) continue; const n = q.normal; if (n) { const c = q.centre; if ((cam.p[0] - c[0]) * n[0] + (cam.p[1] - c[1]) * n[1] + (cam.p[2] - c[2]) * n[2] < 0) continue; } if (q.glow) gl.blendFunc(gl.ONE, gl.ONE); else gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); bind(0, q.tex, u.uTex); gl.uniform1f(u.uMode, q.glow ? 1 : 0); gl.uniform1f(u.uGain, q.gain || 1); gl.uniform1f(u.uAlpha, al); gl.bindVertexArray(q.m.vao); gl.drawArrays(gl.TRIANGLES, 0, q.m.n); }
     // petals, dust
     pr = P.petal; u = pr.u; gl.useProgram(pr.p); gl.uniformMatrix4fv(u.uM, false, M); gl.uniform1f(u.uT, t); gl.uniform1f(u.uPx, H * cam.f / 2); gl.uniform3fv(u.uRight, right); gl.uniform3fv(u.uUp, up); gl.uniform3fv(u.uC, cam.p); const I = (k, i) => { gl.uniform1f(u.uKind, k); gl.bindVertexArray(i.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, i.n); };
     if (view.w === "dead") { gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniform3f(u.uCol, 1, 1, 1); I(1, floaters); I(0, fall); }

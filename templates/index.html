@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {# the homepage is two things at once: the regular page below, always real html, and the station, a 3d place drawn over the
-   top of it (static/station, rendered by deepend-src). no js, no webgl2, data-saver, or "regular site" → just the page. #}
+   top of it (static/station, rendered by station-src). no js, no webgl2, data-saver, or "regular site" → just the page. #}
 {% block head %}
     <meta name="description" content="hazel's website, which is also a flooded metro station">
     <link rel="stylesheet" href="{{ get_url(path="station/station.css", cachebust=true) }}">

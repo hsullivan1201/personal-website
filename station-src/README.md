@@ -4,6 +4,7 @@ The homepage (`/`) is a 3D metro station drawn over the regular page. This folde
 
 - `station.py`, `lib.py`: the model. Three places: `dead` (flooded), `live` (the same station, open) and `ride` (inside the train).
 - `render.py`, `panos.py`: lights, camera spots, and a path-traced 360 from every spot. `_e` is standing there. `_m` is the same spot mirrored below the water, which is what the *other* station's water reflects.
+- `patch.py`: a second pass with many more samples over the parts of each 360 people look at first.
 - `masks.py`: where water is visible from each spot.
 - `pack.py`: resizes everything to webp for the site.
 

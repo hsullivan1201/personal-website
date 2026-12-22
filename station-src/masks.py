@@ -12,7 +12,7 @@ for o in list(bpy.data.objects):
     ms.clear(); ms.append(MATS['M_black'])
 z = W if wd != 'ride' else -1.15; h = 4.32
 q = [[(-h, Y0, z), (h, Y0, z), (h, Y1, z), (-h, Y1, z)]] if wd != 'ride' else []
-if wd != 'dead': y = Y1 if wd == 'live' else -2500; q.append([(-2500, y, z), (2500, y, z), (2500, 2500, z), (-2500, 2500, z)])
+if wd != 'dead': y = Y1-2 if wd == 'live' else -2500; q.append([(-2500, y, z), (2500, y, z), (2500, 2500, z), (-2500, 2500, z)])
 for c in q: mesh('water', c, [(0, 1, 2, 3)], 'M_water')
 c = s.cycles; import render as R_
 for n in (['ride'] if wd == 'ride' else ['mezz', 'edge', 'bench', 'foot', 'phone']+(['water'] if wd == 'live' else [])):

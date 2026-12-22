@@ -76,6 +76,8 @@
 #station .stops a:is(:hover, :focus-visible) text:not(.sub) { fill: #bf0d3e; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
 
 @media (max-width: 620px) {
+    #station dialog { padding-top: 44px; border-top-width: 2px; background: var(--brown); }
+    #station dialog > button { top: 0; right: -6px; color: #fff; }
     #station #st-tools > button { padding: 9px 11px; font-size: 14px; }
     #st-sound span { display: none; }
     #station #st-name { font-size: 15px; padding: 9px 11px 13px; }

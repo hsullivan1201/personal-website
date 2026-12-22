@@ -13,7 +13,7 @@ def one(f):
     if k == 'e': out('e6', 6144, 91); out('e4', 4096, 88); out('e1', 1536, 70)
     else: out('m', 2048, 86)
     return n
-fs = sorted(f for f in os.listdir(src) if f.endswith('.png') and f[-5] in 'emw')
+fs = sorted(f for f in os.listdir(src) if f.endswith('.png') and f[-6:-4] in ('_e', '_m', '_w'))
 with ThreadPoolExecutor(2) as p:
     for n in p.map(one, fs): print(n, flush=True)
 for g in os.listdir(src):

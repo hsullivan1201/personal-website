@@ -30,7 +30,7 @@
     { id: "dive", at: [2.9, 33.4, -.44], in: ["bench"], w: "dead", quiet: "go under", go: () => dive() },
     { id: "dive", at: [2.6, 31.2, -.44], in: ["water"], w: "live", quiet: "go back under", go: () => dive() },
     { id: "off", at: [1.4, 0, 1.15], in: ["ride"], w: "ride", quiet: "get off here", go: () => alight() },
-    { id: "map", at: [1.25, 1.0, 1.84], in: ["ride"], w: "ride", label: "system map", go: () => openMap() },
+    { id: "map", at: [1.32, 1.21, 1.585], in: ["ride"], w: "ride", label: "system map", go: () => openMap() },
   ];
   const CARDS = DATA.cards;
 
@@ -80,11 +80,12 @@
   for (const f of [-1, 1]) { const y = 34.4 + f * .087, r = .402, z = 3.12, k = -f; qClock.push(S.quad({ corners: [[6.35 - k * r, y, z + r], [6.35 + k * r, y, z + r], [6.35 + k * r, y, z - r], [6.35 - k * r, y, z - r]], normal: [0, f, 0], centre: [6.35, y, z], gain: 1 })); }
   for (const [cx, cy] of [[6.4, 24], [-6.4, 40]]) for (const f of [-1, 1]) { const y = cy + f * .093, k = -f; qPids.push(S.quad({ corners: [[cx - k * .90, y, 2.962], [cx + k * .90, y, 2.962], [cx + k * .90, y, 2.588], [cx - k * .90, y, 2.588]], normal: [0, f, 0], centre: [cx, y, 2.78], glow: 1, gain: 1.15, worlds: ["dead", "live"], alphaFn: (w, t) => w === "live" ? 1 : (Math.sin(t * 1.7) * Math.sin(t * 13.1) * Math.sin(t * 4.3) > .28 ? .08 : .62) })); }
   { const m = place([4.35, 7.05, 4.16], -.62), y = -.030; S.qMap = S.quad({ corners: [[-.72, y, 1.84], [.72, y, 1.84], [.72, y, .80], [-.72, y, .80]].map(m), normal: nrm(-.62, [0, -1]), centre: m([0, y, 1.3]) }); }
+  { const X = (z) => 1.52 - .1383 * (z - .14); S.qCarMap = S.quad({ corners: [[X(1.83), 1.55, 1.83], [X(1.83), .87, 1.83], [X(1.34), .87, 1.34], [X(1.34), 1.55, 1.34]], normal: [-1, 0, 0], centre: [X(1.6), 1.21, 1.6], worlds: ["ride"] }); S.qCarMap.set(canvas(4, 4)[0]); } // the one by the doors
   for (const [w, rz, rx] of [["live", -.12, 0], ["dead", .25, .05]]) { const m = place([7.95, 18.6, 0], rz, rx), x = -.2585; S.quad({ corners: [[x, .172, 1.022], [x, -.172, 1.022], [x, -.172, .618], [x, .172, .618]].map(m), normal: nrm(rz, [-1, 0]), centre: m([x, 0, .8]), worlds: [w] }).set(drawPaper()); }
   { const m = place([7.4, 30.35, .472], .10), x = -.1215; S.quad({ corners: [[x, .149, .344], [x, .066, .344], [x, .066, .216], [x, .149, .216]].map(m), normal: nrm(.1, [-1, 0]), centre: m([x, .1, .28]), worlds: ["dead", "live"] }).set(drawTag()); }
   { const m = place([4.62, 39.0, .006], -1.25), v = [], n = 14, H = (t) => .0055 + .018 * Math.pow(Math.max(0, Math.sin(Math.min(1, t * 1.25) * Math.PI)), .8) * (1 - t * .55); for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, P = (t, y) => [...m([s * t * .155, y, H(t)]), .5 + s * t * .5, y > 0 ? 0 : 1]; v.push(...P(a, .115), ...P(b, .115), ...P(b, -.115), ...P(a, .115), ...P(b, -.115), ...P(a, -.115)); } S.quad({ verts: v, worlds: ["dead", "live"], normal: [0, 0, 1], centre: [4.62, 39, .02] }).set(drawNotes()); }
   for (const q of qPids) q.set(led([head])); for (const q of qClock) q.set(drawClock());
-  { const svg = $("#st-map svg").cloneNode(true); svg.setAttribute("xmlns", "http://www.w3.org/2000/svg"); svg.setAttribute("width", 1440); svg.setAttribute("height", 1040); const i = new Image(); i.onload = () => { const [c, x] = canvas(1440, 1040); x.fillStyle = "#fff"; x.fillRect(0, 0, 1440, 1040); x.drawImage(i, 0, 0, 1440, 1040); S.qMap.set(c); }; i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg)); S.qMap.set(canvas(4, 4)[0]); }
+  { const svg = $("#st-map svg").cloneNode(true); svg.setAttribute("xmlns", "http://www.w3.org/2000/svg"); svg.setAttribute("width", 1440); svg.setAttribute("height", 1040); const i = new Image(); i.onload = () => { const [c, x] = canvas(1440, 1040); x.fillStyle = "#fff"; x.fillRect(0, 0, 1440, 1040); x.drawImage(i, 0, 0, 1440, 1040); S.qMap.set(c); const [c2, x2] = canvas(1024, 740); x2.fillStyle = "#6f6a62"; x2.fillRect(0, 0, 1024, 740); x2.fillStyle = "#2a2622"; x2.fillRect(14, 14, 996, 712); x2.drawImage(c, 22, 22, 980, 696); S.qCarMap.set(c2); }; i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg)); S.qMap.set(canvas(4, 4)[0]); }
   const setAll = (qs, c) => { qs[0].set(c); for (const q of qs.slice(1)) q.tex = qs[0].tex; };
   let clockT = 0; function pictures(dt) { clockT -= dt; if (clockT <= 0) { clockT = .43; setAll(qClock, drawClock()); setAll(qPids, drawPids(.43)); } }
 
@@ -109,9 +110,16 @@
   async function walk(n) {
     if (moving || !NODES[n]) return; closeCard(); busy(true); say(""); let v; try { v = await spot(view.w, n); } catch (e) { busy(false); say("the way’s blocked. try again?"); return; }
     const from = [...cam.p], to = NODES[n], L = LOOK[n], y0 = cam.yaw, p0 = cam.pitch, stairs = from[2] > 4 || to[2] > 4, dist = Math.hypot(from[0] - to[0], from[1] - to[1]); const dir = Math.atan2(to[0] - from[0], to[1] - from[1]), y1 = y0 + wrap(L[0] + (Math.abs(wrap(dir)) > 2 && n !== "water" ? Math.PI : 0) - y0);
-    const path = stairs ? (from[2] > 4 ? [from, [6.5, 5.0, 5.9], [6.5, 12.6, 1.75], to] : [from, [6.5, 12.6, 1.75], [6.5, 5.0, 5.9], to]) : [from, to]; const seg = path.slice(1).map((p, i) => Math.hypot(...p.map((c, k) => c - path[i][k]))), tot = seg.reduce((a, b) => a + b);
+    const path = [from, to]; const seg = path.slice(1).map((p, i) => Math.hypot(...p.map((c, k) => c - path[i][k]))), tot = seg.reduce((a, b) => a + b);
     if (calm) { await anim(.35, (t) => (view.fade = 1 - t)); view.a = v; cam.p = [...to]; cam.yaw = L[0]; cam.pitch = L[1]; await anim(.45, (t) => (view.fade = t)); arrive(); return; }
-    view.b = v; view.mix = 0; const sec = clamp(1.1 + dist * .085, 1.5, 3.6) * (stairs ? 1.25 : 1); let stepAt = .1; if (n === "water") A.plop(.7);
+    if (stairs) { // too much would slide past itself on the way, so: start walking, a dark beat with footsteps, arrive walking
+      const down = from[2] > 4, a1 = down ? [from[0] + .7, from[1] - .1, from[2]] : [from[0] + .15, from[1] - 1.1, from[2]], a2 = down ? [to[0] + .22, to[1] - 2.3, to[2] + .32] : [to[0] + .95, to[1] - .35, to[2]], turn = clamp(wrap((down ? .95 : Math.PI) - y0), -.8, .8); for (let i = 0; i < 8; i++) setTimeout(A.step, 180 + i * 330);
+      await anim(1.0, (t) => { const e = t * t * (1.6 - .6 * t); cam.p = from.map((c, i) => lerp(c, a1[i], e)); cam.yaw = y0 + turn * smooth(t); cam.pitch = lerp(p0, -.16, smooth(t)); view.fade = 1 - smooth(clamp((t - .3) / .7, 0, 1)); });
+      view.a = v; cam.p = [...a2]; cam.yaw = L[0]; S.simCentre(to[1]); await anim(.3, () => { view.fade = 0; });
+      await anim(2.0, (t) => { const e = 1 - Math.pow(1 - t, 2.6); cam.p = a2.map((c, i) => lerp(c, to[i], e)); cam.p[2] += Math.sin(t * 13) * .012 * (1 - t); cam.yaw = L[0] + (down ? -.22 : .45) * (1 - e); cam.pitch = L[1] - .10 * (1 - e); view.fade = smooth(Math.min(1, t * 1.7)); });
+      view.fade = 1; cam.p = [...to]; arrive(); return;
+    }
+    view.b = v; view.mix = 0; const sec = clamp(1.1 + dist * .085, 1.5, 3.6); let stepAt = .1; if (n === "water") A.plop(.7);
     await anim(sec, (t) => { const e = smooth(t); let d = e * tot, i = 0; while (i < seg.length - 1 && d > seg[i]) d -= seg[i++]; const k = d / seg[i]; cam.p = path[i].map((c, j) => lerp(c, path[i + 1][j], k)); cam.p[2] += Math.sin(e * tot * 4.2) * .018 * Math.sin(t * Math.PI); const turn = smooth(clamp(t * 1.15, 0, 1)); cam.yaw = lerp(y0, y1, turn); cam.pitch = lerp(p0, L[1], turn); view.mix = smooth(clamp((t - .30) / .42, 0, 1)); if (t > stepAt && t < .95) { stepAt += .62 / sec; if (n !== "water" && view.a.n !== "water") A.step(); else { S.drop(cam.p[0], cam.p[1], .3, .35); A.drip(1.6); } } });
     view.a = v; view.b = null; view.mix = 0; cam.p = [...to]; arrive();
   }
@@ -127,7 +135,7 @@
   async function board() {
     if (moving) return; closeCard(); busy(true); A.chime(); say("doors closing."); const job = Promise.all([spot("ride", "ride"), S.loadGeo("ride")]); const p0 = [...cam.p], y0 = cam.yaw, y1 = y0 + wrap(-Math.PI / 2 - y0);
     await anim(calm ? .4 : 1.7, (t) => { const e = smooth(t); if (!calm) { cam.p = [lerp(p0[0], -.55, e), lerp(p0[1], 34.35, e), lerp(p0[2], 1.35, e)]; cam.yaw = lerp(y0, y1, smooth(Math.min(1, t * 1.6))); } view.fade = 1 - smooth(clamp((t - .55) / .45, 0, 1)); }); A.train(); let v; try { [v] = await job; } catch (e) { view.fade = 1; cam.p = p0; busy(false); return; } await new Promise((r) => setTimeout(r, calm ? 100 : 1500));
-    view.w = "ride"; view.a = v; view.b = null; el.dataset.world = "ride"; cam.p = [...NODES.ride]; cam.yaw = LOOK.ride[0]; cam.pitch = LOOK.ride[1]; A.world("ride", 3); say(""); await anim(2.4, (t) => (view.fade = smooth(t))); arrive();
+    view.w = "ride"; view.a = v; view.b = null; el.dataset.world = "ride"; cam.p = [...NODES.ride]; cam.yaw = calm ? LOOK.ride[0] : .55; cam.pitch = LOOK.ride[1]; A.world("ride", 3); say(""); await anim(calm ? 1 : 5.2, (t) => { view.fade = smooth(Math.min(1, t * 2.2)); if (!calm) cam.yaw = lerp(.55, LOOK.ride[0], smooth(clamp((t - .28) / .72, 0, 1))); }); arrive(); // doors and map first, then the moon
   }
   async function alight() { if (moving) return; closeCard(); busy(true); A.chime(); const job = Promise.all([spot("live", "bench"), S.loadGeo("live")]); await anim(1.1, (t) => (view.fade = 1 - smooth(t))); let v; try { [v] = await job; } catch (e) { view.fade = 1; busy(false); return; } view.w = "live"; view.a = v; el.dataset.world = "live"; cam.p = [...NODES.bench]; [cam.yaw, cam.pitch] = LOOK.bench; A.world("live", 2); await anim(1.4, (t) => (view.fade = smooth(t))); arrive(); }
 
