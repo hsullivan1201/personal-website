@@ -1,11 +1,9 @@
 {% extends "base.html" %}
 
-{# /station/: a 3d metro station you can walk around (static/station draws it, station-src renders it). not linked from the
-   rest of the site. no js or no webgl2 → the short page at the bottom instead. #}
+{# /station/: a 3d metro station you can walk around (static/station draws it, station-src renders it). no js or no webgl2 → the short page at the bottom instead. #}
 {% block title %}the station{% endblock title %}
 
 {% block head %}
-    <meta name="robots" content="noindex">
     <link rel="stylesheet" href="{{ get_url(path="station/station.css", cachebust=true) }}">
     <script>if (window.WebGL2RenderingContext) document.documentElement.classList.add("station-on");</script>
 {% endblock head %}

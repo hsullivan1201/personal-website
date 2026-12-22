@@ -1,6 +1,6 @@
 # the station
 
-`/station/` is a 3D metro station you can walk around. It is not linked from the rest of the site. This folder makes its pictures; `static/station` shows them.
+`/station/` is a 3D metro station you can walk around. This folder makes its pictures; `static/station` shows them.
 
 - `station.py`, `lib.py`: the model. Three places: `dead` (flooded), `live` (the same station, open) and `ride` (inside the train).
 - `render.py`, `panos.py`: lights, camera spots, and a path-traced 360 from every spot. `_e` is standing there. `_m` is the same spot mirrored below the water, which is what the *other* station's water reflects.
