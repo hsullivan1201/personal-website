@@ -92,8 +92,8 @@ float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.
 void main(){vec2 q=uv;vec2 c=uv-.5;if(uWet>.001){q+=uWet*.035*vec2(sin(uv.y*17.+uT*5.)+sin(uv.y*41.-uT*7.)*.4,cos(uv.x*15.+uT*4.));q=mix(q,.5+(q-.5)*(1.-.18*length(c)),uWet);}
  float ca=.0011+uWet*.01;vec3 s;s.r=texture(uP,q+c*ca).r;s.g=texture(uP,q).g;s.b=texture(uP,q-c*ca).b;
  vec2 px=1./uRes;vec3 bl=(texture(uP,q+vec2(px.x,0)).rgb+texture(uP,q-vec2(px.x,0)).rgb+texture(uP,q+vec2(0,px.y)).rgb+texture(uP,q-vec2(0,px.y)).rgb)*.25;s+=(s-bl)*.45*(1.-uWet);
- vec3 g=texture(uG,q).rgb;s=1.-(1.-clamp(s,0.,1.))*(1.-g*.75);s=mix(s,s*vec3(.45,.95,1.)+vec3(0.,.05,.06),uWet*.8);
- s=mix(s,1.-pow(1.-s,vec3(1.32)),uDead);s*=1.-dot(c,c)*.50;float gr=h(uv*uRes+fract(uT*7.3)*311.)-.5;s+=gr*.030*(1.-.5*s);s=mix(s,vec3(.80,.97,.98),uWhite);o=vec4(s*uFade,1.);}`;
+ vec3 g=texture(uG,q).rgb;s=1.-(1.-clamp(s,0.,1.))*(1.-g*mix(.75,.45,uDead));s=mix(s,s*vec3(.45,.95,1.)+vec3(0.,.05,.06),uWet*.8);
+ s=mix(s,1.-pow(1.-s,vec3(1.22)),uDead);s*=1.-dot(c,c)*.50;float gr=h(uv*uRes+fract(uT*7.3)*311.)-.5;s+=gr*.030*(1.-.5*s);s=mix(s,vec3(.80,.97,.98),uWhite);o=vec4(s*uFade,1.);}`;
 /* flat things with live pictures on them (clock, arrivals board, map, newspaper) */
 const VS_QUAD = `#version 300 es
 in vec3 p;in vec2 t;uniform mat4 uM;out vec2 v;out vec3 vP;void main(){v=t;vP=p;gl_Position=uM*vec4(p,1.);gl_Position.z-=.0006*gl_Position.w;}`;

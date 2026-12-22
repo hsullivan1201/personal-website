@@ -10,8 +10,8 @@ def one(f):
         z = 3 if im.width < 3000 else 7; im = im.convert('L').filter(ImageFilter.MinFilter(z)).filter(ImageFilter.MaxFilter(z)); im.save(f'{dst}/pano/{n}.webp', quality=70, method=4); return n
     im = im.convert('RGB')
     def out(tag, w, q): (im if w >= im.width else im.resize((w, w//2), Image.LANCZOS)).save(f'{dst}/pano/{n[:-1]}{tag}.webp', quality=q, method=4)
-    if k == 'e': out('e6', 6144, 80); out('e4', 4096, 78); out('e1', 1536, 62)
-    else: out('m', 2048, 74)
+    if k == 'e': out('e6', 6144, 91); out('e4', 4096, 88); out('e1', 1536, 70)
+    else: out('m', 2048, 86)
     return n
 fs = sorted(f for f in os.listdir(src) if f.endswith('.png') and f[-5] in 'emw')
 with ThreadPoolExecutor(2) as p:
