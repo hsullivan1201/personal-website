@@ -27,7 +27,8 @@
 @keyframes st-run { to { background-position: 170px 0; } }
 
 /* the sign over the stairs */
-#st-name, #st-tools > * { background: var(--brown); box-shadow: 0 2px 14px #0006; }
+#st-name { background: var(--brown); box-shadow: 0 2px 14px #0006; }
+#station #st-tools > * { background: var(--brown); box-shadow: 0 2px 14px #0006; }
 #st-name { position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); padding: 9px 14px 14px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; text-decoration: none; background: linear-gradient(90deg, #bf0d3e 0 16.6%, #ed8b00 0 33.3%, #009cde 0 50%, #00b140 0 66.6%, #ffd100 0 83.3%, #919d9d 0) no-repeat 0 100% / 100% 4px var(--brown); }
 #station #st-name:hover { background-color: #553d30; }
 #st-tools { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); display: flex; gap: 8px; }
