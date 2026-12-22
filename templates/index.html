@@ -1,12 +1,35 @@
 {% extends "base.html" %}
 
+{# the homepage is two things at once: the regular page below, always real html, and the station, a 3d place drawn over the
+   top of it (static/station, rendered by station-src). no js, no webgl2, data-saver, or "regular site" → just the page. #}
+{% block head %}
+    <meta name="description" content="hazel's website, which is also a flooded metro station">
+    <link rel="stylesheet" href="{{ get_url(path="station/station.css", cachebust=true) }}">
+    <script>
+    (function () {
+        var q = new URLSearchParams(location.search), off = false, d = document.documentElement;
+        try {
+            if (q.has("station")) localStorage.removeItem("station");
+            off = localStorage.getItem("station") === "off";
+        } catch (e) {}
+        if (q.has("plain")) off = true;
+        if (q.has("station")) history.replaceState(null, "", location.pathname);
+        if (!off && window.WebGL2RenderingContext && !(navigator.connection && navigator.connection.saveData)) d.classList.add("station-on");
+    })();
+    </script>
+{% endblock head %}
+
+{% block top %}
+{% include "station.html" %}
+{% endblock top %}
+
 {% block content %}
 <section class="intro">
     <p>hi. im hazel</p>
 </section>
 
 <section class="posts">
-    <h3>logs</h3>
+    <h3 id="logs">logs</h3>
     <ul class="post-list">
         {% for page in section.pages %}
         <li>
