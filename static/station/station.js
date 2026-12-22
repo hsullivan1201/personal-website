@@ -183,13 +183,12 @@
   }
 
   // ---------------------------------------------------------------- switching to the regular site and back
-  const plain = () => { try { localStorage.setItem("station", "off"); } catch (e) {} A.stop(); root.classList.remove("station-on"); cancelAnimationFrame(raf); scrollTo(0, 0); };
-  $("#st-plain").onclick = plain;
+  const plain = () => { A.stop(); root.classList.remove("station-on"); cancelAnimationFrame(raf); };
 
   (async function () {
     let w = "dead", n = "mezz", yaw = null; try { const s = JSON.parse(store.get("st")); if (s && NODES[s[1]] && (s[0] === "dead" || s[0] === "live") && !(s[0] === "dead" && s[1] === "water")) [w, n, yaw] = s; } catch (e) {}
     const q = new URLSearchParams(location.search); if (S.debug) { w = q.get("w") || w; n = q.get("n") || n; yaw = q.has("yaw") ? +q.get("yaw") : null; }
-    const bar = $("#st-load"); try { const [v] = await Promise.all([spot(w, n), S.loadGeo(w)]); view.w = w; view.a = v; el.dataset.world = w; cam.p = [...NODES[n]]; [cam.yaw, cam.pitch] = LOOK[n]; if (yaw != null) cam.yaw = yaw; if (S.debug && q.has("pitch")) cam.pitch = +q.get("pitch"); } catch (e) { console.error(e); plain(); try { localStorage.removeItem("station"); } catch (x) {} return; }
+    const bar = $("#st-load"); try { const [v] = await Promise.all([spot(w, n), S.loadGeo(w)]); view.w = w; view.a = v; el.dataset.world = w; cam.p = [...NODES[n]]; [cam.yaw, cam.pitch] = LOOK[n]; if (yaw != null) cam.yaw = yaw; if (S.debug && q.has("pitch")) cam.pitch = +q.get("pitch"); } catch (e) { console.error(e); plain(); return; }
     busy(true); raf = requestAnimationFrame(loop); bar.classList.add("gone"); await anim(calm || S.debug ? .3 : 1.8, (t) => (view.fade = smooth(t))); arrive(); el.classList.add("ready"); setTimeout(() => S.loadGeo(other(w)), 1500);
     Object.assign(S, { walk, dive, board, alight, THINGS, state: () => ({ moving, w: view.w, n: view.a && view.a.n, spots: shown.map((s) => [s.b.textContent || s.b.getAttribute("aria-label"), !s.off]) }) });
   })();
