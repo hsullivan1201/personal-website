@@ -19,6 +19,10 @@ float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+7.1;a
 /* equirect lookup with honest derivatives across the seam */
 vec4 eq(sampler2D t,vec3 d){d=normalize(d);vec2 uv=vec2(.5+atan(d.x,d.y)/(2.*PI),.5-asin(clamp(d.z,-1.,1.))/PI);
  vec2 dx=dFdx(uv),dy=dFdy(uv);dx.x-=round(dx.x);dy.x-=round(dy.x);return textureGrad(t,uv,dx*.8,dy*.8);}
+/* a 360 with up to two crops laid over it: a sharper one (det) where you look first, and (away) what the train hides once it has gone */
+vec2 puv(vec3 d){d=normalize(d);return vec2(.5+atan(d.x,d.y)/(2.*PI),.5-asin(clamp(d.z,-1.,1.))/PI);}
+float inr(vec2 uv,vec4 R){vec2 f=vec2(.005,.010),a=smoothstep(vec2(0.),f,uv-R.xy)*smoothstep(vec2(0.),f,R.zw-uv);return a.x*a.y;}
+vec3 lay(vec3 c,sampler2D t,vec4 R,vec2 uv,vec2 dx,vec2 dy,float k){float f=inr(uv,R)*k;if(f<=0.)return c;vec2 s=1./(R.zw-R.xy);return mix(c,textureGrad(t,(uv-R.xy)*s,dx*s*.8,dy*s*.8).rgb,f);}
 /* light coming off moving water: two drifting cell layers, bright where the walls meet */
 float cell(vec2 p,float t){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y);vec2 o=vec2(h21(i+g),h21(i+g+71.3));o=.5+.43*sin(t+6.283*o);float d=length(g+o-f);if(d<a){b=a;a=d;}else if(d<b)b=d;}return b-a;}
 float caustic(vec2 p,float t){p+=.35*vec2(sin(p.y*.9+t*.4),cos(p.x*.8-t*.35));float a=1.-smoothstep(0.,.28,cell(p,t*.8)),b=1.-smoothstep(0.,.34,cell(p*1.7+3.1,t*1.1));return a*a*.7+b*b*.5;}
@@ -37,14 +41,17 @@ vec3 shaft(vec3 P){if(uDead<.5)return vec3(0);vec3 o=uC,v=P-uC;float L=length(v)
 const VS_WORLD = `#version 300 es
 in vec3 p; uniform mat4 uM; uniform float uS; uniform vec3 uOff; out vec3 vP; void main(){vP=p*uS+uOff;gl_Position=uM*vec4(vP,1.);}`;
 const FS_WORLD = COMMON + LIGHT + `
-in vec3 vP; uniform sampler2D uA,uB; uniform vec3 uNA,uNB; uniform float uMix,uGainA; out vec4 o;
-void main(){vec3 c=eq(uA,vP-uNA).rgb;if(uMix>.001)c=mix(c,eq(uB,vP-uNB).rgb,uMix);
+in vec3 vP; uniform sampler2D uA,uB,uDA,uDB,uPA,uPB; uniform vec4 uRDA,uRDB,uRPA,uRPB; uniform vec3 uNA,uNB; uniform float uMix,uAway; uniform vec3 uTr; out vec4 o;
+vec3 pano(sampler2D t,sampler2D D,vec4 RD,sampler2D Q,vec4 RQ,vec3 d){vec2 uv=puv(d),dx=dFdx(uv),dy=dFdy(uv);dx.x-=round(dx.x);dy.x-=round(dy.x);vec3 c=textureGrad(t,uv,dx*.8,dy*.8).rgb;c=lay(c,D,RD,uv,dx,dy,1.);return lay(c,Q,RQ,uv,dx,dy,uAway);}
+void main(){vec3 c=pano(uA,uDA,uRDA,uPA,uRPA,vP-uNA);if(uMix>.001)c=mix(c,pano(uB,uDB,uRDB,uPB,uRPB,vP-uNB),uMix);
  float lum=dot(c,vec3(.3,.55,.15));
  if(uDead>.5&&vP.z>.2){float warm=smoothstep(.0,.10,c.r-c.b+.02);float k=caustic(vP.xy*.30+vP.z*vec2(.10,.16),uT)*warm*smoothstep(60.,8.,abs(vP.y-26.))*smoothstep(.62,.28,lum)*smoothstep(2.6,4.2,length(vP.xy-vec2(.6,42.)));c+=c*vec3(1.25,.95,.6)*(k*.62-.05*warm);}
+ /* the train you can't see, lighting the ceiling from under the water. uTr = where its middle is, how bright, how far it has rolled */
+ if(uDead>.5&&uTr.y>.001&&vP.z>.1){float g=exp(-pow(max(abs(vP.y-uTr.x)-20.,0.)/8.,2.))*uTr.y;float win=.55+.45*sin((vP.y-uTr.z)*2.1+vP.x*.25);float k=caustic(vP.xy*.34+vec2(0.,-uTr.z*.12),uT*1.6);c+=(c*vec3(1.5,1.02,.55)+vec3(.020,.012,.005))*g*win*(.55+1.3*k)*smoothstep(12.,2.,abs(vP.x+1.5))*smoothstep(.62,.25,lum)*smoothstep(2.4,4.4,length(vP.xy-vec2(.6,42.)));}
  if(uDead<.5&&uRide<.5&&vP.z>.3){c+=c*vec3(.8,.95,1.)*(caustic(vP.xy*.5+vP.z*.2,uT*.8)*.22-.03)*smoothstep(.9,.3,lum);}
  c=haze(c,vP)+shaft(vP);o=vec4(c,1.);}`;
 const FS_WATER = COMMON + LIGHT + `
-in vec3 vP; uniform sampler2D uA,uB,uMA,uMB,uKA,uKB,uSim; uniform vec3 uNA,uNB; uniform float uMix,uW,uSimOn,uUnder; uniform vec4 uBox; uniform vec4 uFish[6]; uniform vec4 uFishB[6]; out vec4 o;
+in vec3 vP; uniform mat4 uM; uniform sampler2D uPA,uPB,uTR; uniform vec4 uRPA,uRPB; uniform float uAway,uTRon; uniform sampler2D uA,uB,uMA,uMB,uKA,uKB,uSim; uniform vec3 uNA,uNB; uniform float uMix,uW,uSimOn,uUnder; uniform vec4 uBox; uniform vec4 uFish[6]; uniform vec4 uFishB[6]; out vec4 o;
 vec2 grad(vec2 p,float d){ /* slow swell + small ripples, calmer far away */
  vec2 g=vec2(0);float e=.05;vec2 q=p*.9;
  for(int i=0;i<3;i++){float s=pow(2.1,float(i));vec2 r=q*s+vec2(uT*.11*s*.6,-uT*.09)+float(i)*13.;float a=vn(r),b=vn(r+vec2(e,0)),c=vn(r+vec2(0,e));g+=vec2(b-a,c-a)/e*.5/s*(i==0?.5:.75);}
@@ -56,6 +63,7 @@ vec4 koi(vec2 p,vec4 f,vec4 k){vec2 d=p-f.xy;float c=cos(f.z),s=sin(f.z);vec2 q=
  float fin=smoothstep(.012,-.01,abs(abs(q.y)-w-.03-.02*sin(f.w))-.03)*smoothstep(.04,.10,u)*smoothstep(.24,.15,u);
  float spot=smoothstep(.45,.56,vn(q*7.+k.x*31.));vec3 a=vec3(1.,.93,.82),b=mix(vec3(1.,.33,.05),vec3(1.,.66,.12),k.y);vec3 col=mix(a,b,k.z>.5?1.:spot);col*=.72+.28*smoothstep(w,0.,abs(q.y));
  return vec4(col,max(body,.55*max(tail,fin)));}
+vec3 withGap(sampler2D t,sampler2D Q,vec4 RQ,vec3 d){vec2 uv=puv(d),dx=dFdx(uv),dy=dFdy(uv);dx.x-=round(dx.x);dy.x-=round(dy.x);return lay(textureGrad(t,uv,dx*.8,dy*.8).rgb,Q,RQ,uv,dx,dy,uAway);}
 /* the night outside the far end: same gradient and moon as the render */
 vec3 night(vec3 P,vec3 d){vec3 c=mix(vec3(.223,.318,.482),vec3(.067,.129,.29),smoothstep(0.,.15,d.z));c=mix(c,vec3(.03,.06,.18),smoothstep(.15,.6,d.z));vec3 v=vec3(-3.5,204.,8.6)-P;float b=dot(v,d);return mix(c,vec3(.86,.83,.77),b>0.?smoothstep(13.2,11.8,sqrt(max(0.,dot(v,v)-b*b))):0.);}
 void main(){vec3 V=vP-uC;float dist=length(V);V/=dist;vec3 mA=vP-uNA,mB=vP-uNB;
@@ -64,21 +72,37 @@ void main(){vec3 V=vP-uC;float dist=length(V);V/=dist;vec3 mA=vP-uNA,mB=vP-uNB;
  float sea=uRide>.5?1.:uDead>.5?0.:smoothstep(60.,75.,vP.y);g*=1.+sea*min(dist*.01,2.);
  vec3 N=normalize(vec3(-g*.16,1.));float cosT=max(dot(-V,N),0.);
  /* reflection */
- vec3 Rv=reflect(V,N);Rv.z=abs(Rv.z)+.002;vec3 refl=vec3(0),open=vec3(0);
+ vec3 Rv=reflect(V,N);Rv.z=abs(Rv.z)+.002;vec3 refl=vec3(0),open=vec3(0);float tra=0.;
  if(sea>.001){vec3 M0=reflect(V,vec3(0,0,1));float rough=.05+.10*smoothstep(0.,60.,dist);vec2 sg=g/(1.+dist*.02);float gl=vn(vec2(vP.x*.5,vP.y*1.6+uT*.4))*.6+vn(vec2(vP.x*1.7,vP.y*4.-uT*.7))*.4;
-  for(int i=0;i<7;i++){float k=(float(i)-3.)/3.;vec3 r2=normalize(vec3(M0.x+sg.x*.10+k*.012,M0.y,max(.012,M0.z+sg.y*.12+(k+.9)*rough*(.4+gl))));open+=uRide>.5?eq(uMA,r2).rgb:night(vec3(uC.xy,0.),r2);}open*=.15*(.72+.6*gl);}
- if(sea<.999){vec3 cA=vec3(uNA.xy,2.*uW-uNA.z),cB=vec3(uNB.xy,2.*uW-uNB.z);float reach=3.5;vec3 bend=(Rv-reflect(V,vec3(0,0,1)))*reach;refl=eq(uMA,vP+bend-cA).rgb;if(uMix>.001)refl=mix(refl,eq(uMB,vP+bend-cB).rgb,uMix);refl*=uDead>.5?1.18:.95;}
+  for(int i=0;i<7;i++){float k=(float(i)-3.)/3.;vec3 r2=normalize(vec3(M0.x+sg.x*.10+k*.012,M0.y,max(.012,M0.z+sg.y*.12+(k+.9)*rough*(.4+gl))));open+=uRide>.5?eq(uMA,r2).rgb:night(vec3(uC.xy,0.),r2);}open*=.15*(.72+.6*gl);if(uTRon>.5&&uDead<.5){vec4 q=uM*vec4(vP+vec3(sg.x*.5,sg.y*1.2,(gl-.5)*.9),1.);vec4 tr=texture(uTR,q.xy/q.w*.5+.5);open=open*(1.-tr.a)+tr.rgb*.8;tra=tr.a*.5;}}
+ if(sea<.999){vec3 cA=vec3(uNA.xy,2.*uW-uNA.z),cB=vec3(uNB.xy,2.*uW-uNB.z);float reach=3.5;vec3 bend=(Rv-reflect(V,vec3(0,0,1)))*reach;if(uDead>.5&&uAway>0.){refl=withGap(uMA,uPA,uRPA,vP+bend-cA);if(uMix>.001)refl=mix(refl,withGap(uMB,uPB,uRPB,vP+bend-cB),uMix);}else{refl=eq(uMA,vP+bend-cA).rgb;if(uMix>.001)refl=mix(refl,eq(uMB,vP+bend-cB).rgb,uMix);}refl*=uDead>.5?1.18:.95;
+  if(uDead>.5)refl+=vec3(.004,.026,.030)*smoothstep(.10,.0,dot(refl,vec3(.33)));
+  if(uTRon>.5&&uDead>.5){vec4 q=uM*vec4(vP+bend*vec3(1.,1.,-1.),1.);vec4 tr=texture(uTR,q.xy/q.w*.5+.5);refl=refl*(1.-tr.a)+tr.rgb*1.18;tra=tr.a;}}
  refl=mix(refl,open,sea);
  /* what's under it */
- vec3 Tv=normalize(V+vec3(g*.07,0.));vec3 under=eq(uA,mix(mA,mA+Tv*2.,.5)+vec3(g*.10,0.)).rgb;if(uMix>.001)under=mix(under,eq(uB,mB+vec3(g*.10,0.)).rgb,uMix);
+ vec3 Tv=normalize(V+vec3(g*.07,0.));vec3 uD=mix(mA,mA+Tv*2.,.5)+vec3(g*.10,0.),under;if(uDead<.5&&uAway>0.){under=withGap(uA,uPA,uRPA,uD);if(uMix>.001)under=mix(under,withGap(uB,uPB,uRPB,mB+vec3(g*.10,0.)),uMix);}else{under=eq(uA,uD).rgb;if(uMix>.001)under=mix(under,eq(uB,mB+vec3(g*.10,0.)).rgb,uMix);}
  float path=2.75/max(-Tv.z,.12);vec3 tr=exp(-path*(uDead>.5?vec3(.62,.20,.22):vec3(.50,.22,.16)));vec3 deep=uDead>.5?vec3(.004,.040,.044):vec3(.010,.045,.070);
  if(uDead>.5){vec2 fp=vP.xy+Tv.xy/max(-Tv.z,.12)*2.6;under*=.75+1.5*caustic(fp*.8,uT);}
  vec3 col=mix(deep,under,tr);
  if(uDead>.5&&uRide<.5){float dz=.42;vec2 fp=vP.xy+Tv.xy/max(-Tv.z,.18)*dz+g*.05;for(int i=0;i<6;i++){vec4 sh=koi(fp+vec2(.12,-.1),uFish[i],uFishB[i]);col*=1.-.35*sh.a;vec4 k=koi(fp,uFish[i],uFishB[i]);col=mix(col,k.rgb*vec3(.62,.70,.62)*.85,k.a*.9);}}
- float R0=uDead>.5?.34:.16;R0=mix(R0,.10,sea);float F=R0+(1.-R0)*pow(1.-cosT,uDead>.5?2.2:3.2);
+ float R0=uDead>.5?.34:.16;R0=mix(R0,.10,sea)+.22*tra;float F=R0+(1.-R0)*pow(1.-cosT,uDead>.5?2.2:3.2);
  col=mix(col,refl,clamp(F,0.,1.));
  col+=pow(max(0.,1.-abs(length(g)-.9)),6.)*.02;
  col=haze(col,vP)+shaft(vP);o=vec4(col,m);}`;
+/* the train in motion. p is where a point sits when it's parked; the photo of it from (you - how far it rolled) is the right one */
+const VS_TRAIN = `#version 300 es
+in vec3 p;uniform mat4 uM;uniform float uS,uDy,uMir,uW;out vec3 vP,vW;void main(){vP=p*uS;vW=vP+vec3(0.,uDy,0.);vec3 q=vW;if(uMir>.5)q.z=2.*uW-q.z;gl_Position=uM*vec4(q,1.);}`;
+const FS_TRAIN = COMMON + `
+in vec3 vP,vW;uniform sampler2D uC0,uC1,uA,uB,uDA;uniform vec3 uK0,uK1,uNA,uNB;uniform vec4 uR0,uR1,uRDA;uniform float uKm,uMix,uOwn,uBlur,uW,uMir,uHull;out vec4 o;
+vec4 cap(sampler2D t,vec3 K,vec4 R,vec3 P){vec2 uv=puv(P-K),dx=dFdx(uv),dy=dFdy(uv),s=1./(R.zw-R.xy);dx.x-=round(dx.x);dy.x-=round(dy.x);vec2 q=(uv-R.xy)*s;if(any(lessThan(q,vec2(0.)))||any(greaterThan(q,vec2(1.))))return vec4(0.);vec4 c=textureGrad(t,q,dx*s*.8,dy*s*.8);return vec4(c.rgb*c.a,c.a);}
+void main(){if(uMir<.5&&vW.z<uW-.02)discard;vec4 c=vec4(0.);
+ if(uOwn<.999){float j=h21(gl_FragCoord.xy+fract(uT*7.)*53.);for(int i=0;i<6;i++){vec3 P=vP+vec3(0.,((float(i)+j)/6.-.5)*uBlur,0.);vec4 a=vec4(0.);if(uKm<.999)a=cap(uC0,uK0,uR0,P)*(1.-uKm);if(uKm>.001)a+=cap(uC1,uK1,uR1,P)*uKm;c+=a/6.;}}
+ if(uOwn>.001){vec3 d=vP-uNA;vec2 uv=puv(d),dx=dFdx(uv),dy=dFdy(uv);dx.x-=round(dx.x);dy.x-=round(dy.x);vec3 e=lay(textureGrad(uA,uv,dx*.8,dy*.8).rgb,uDA,uRDA,uv,dx,dy,1.);if(uMix>.001)e=mix(e,eq(uB,vP-uNB).rgb,uMix);c=mix(c,vec4(e,1.),uOwn);}
+ /* from below: a dark hull, edged by the light spilling out of the windows, trucks and boxes going by */
+ if(uHull>.5){float l0=dot(c.rgb,vec3(.3,.6,.1)),win=smoothstep(.42,.70,l0)*smoothstep(.55,.75,vP.z)*smoothstep(1.75,1.55,vP.z);c.rgb=mix(c.rgb*vec3(.50,.47,.50),c.rgb*vec3(1.5,1.16,.74)+vec3(.10,.05,.0)*c.a,win);float und=smoothstep(-.44,-.52,vP.z),x=abs(vP.x+2.62),y=vP.y-15.77,car=mod(y,23.3);float ribs=.5+.5*smoothstep(.3,.7,fract(y*.72)),truck=smoothstep(1.9,1.6,abs(car-4.1))+smoothstep(1.9,1.6,abs(car-18.8));vec3 h=vec3(.010,.034,.040)*ribs+vec3(.035,.040,.036)*truck*step(x,1.15)+vec3(1.,.62,.26)*(.55*exp(-pow((x-1.46)/.05,2.))+.09*smoothstep(.7,1.5,x));c=mix(c,vec4(h,1.),und*step(.5,uMir));}
+ /* out past the end of the platform it's lit by the moon, and by itself */
+ float out_=smoothstep(66.,84.,vW.y),L=dot(c.rgb,vec3(.3,.6,.1)),self=smoothstep(.50,.80,L)*smoothstep(.0,.12,c.r-c.b);c.rgb=mix(c.rgb,mix(vec3(L)*vec3(.20,.29,.50),c.rgb*1.05,self),out_*.92);
+ if(c.a<.01)discard;o=c;}`;
 const VS_FULL = `#version 300 es
 out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0.,1.);}`;
 const FS_SIM = `#version 300 es
@@ -95,8 +119,8 @@ float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.
 void main(){vec2 q=uv;vec2 c=uv-.5;if(uWet>.001){q+=uWet*.035*vec2(sin(uv.y*17.+uT*5.)+sin(uv.y*41.-uT*7.)*.4,cos(uv.x*15.+uT*4.));q=mix(q,.5+(q-.5)*(1.-.18*length(c)),uWet);}
  float ca=.0011+uWet*.01;vec3 s;s.r=texture(uP,q+c*ca).r;s.g=texture(uP,q).g;s.b=texture(uP,q-c*ca).b;
  vec2 px=1./uRes;vec3 bl=(texture(uP,q+vec2(px.x,0)).rgb+texture(uP,q-vec2(px.x,0)).rgb+texture(uP,q+vec2(0,px.y)).rgb+texture(uP,q-vec2(0,px.y)).rgb)*.25;s+=(s-bl)*.45*(1.-uWet);
- vec3 g=texture(uG,q).rgb;s=1.-(1.-clamp(s,0.,1.))*(1.-g*mix(.75,.45,uDead));s=mix(s,s*vec3(.45,.95,1.)+vec3(0.,.05,.06),uWet*.8);
- s=mix(s,1.-pow(1.-s,vec3(1.22)),uDead);s*=1.-dot(c,c)*.50;float gr=h(uv*uRes+fract(uT*7.3)*311.)-.5;s+=gr*.030*(1.-.5*s);s=mix(s,vec3(.80,.97,.98),uWhite);o=vec4(s*uFade,1.);}`;
+ vec3 g=texture(uG,q).rgb;s=1.-(1.-clamp(s,0.,1.))*(1.-g*mix(.42,.30,uDead));s=mix(s,s*vec3(.45,.95,1.)+vec3(0.,.05,.06),uWet*.8);
+ s*=1.-dot(c,c)*.50;float gr=h(uv*uRes+fract(uT*7.3)*311.)-.5;s+=gr*.030*(1.-.5*s);s=mix(s,vec3(.80,.97,.98),uWhite);o=vec4(s*uFade,1.);}`;
 /* flat things with live pictures on them (clock, arrivals board, map, newspaper) */
 const VS_QUAD = `#version 300 es
 in vec3 p;in vec2 t;uniform mat4 uM;out vec2 v;out vec3 vP;void main(){v=t;vP=p;gl_Position=uM*vec4(p,1.);gl_Position.z-=.0006*gl_Position.w;}`;
@@ -106,9 +130,9 @@ void main(){vec4 t=texture(uTex,v);if(uMode>.5){vec3 c=t.rgb*uGain;o=vec4(haze(c
  vec3 l=eq(uA,vP-uNA).rgb;vec3 c=t.rgb*mix(l*1.12,vec3(dot(l,vec3(.33))),.25)*uGain;o=vec4(haze(c,vP),t.a*uAlpha);}`;
 /* petals and dust */
 const VS_PETAL = `#version 300 es
-in vec2 q;in vec4 a;in vec4 b;uniform mat4 uM;uniform vec3 uRight,uUp;uniform float uT,uKind,uPx;uniform vec3 uC;out vec2 v;out float vA;out float vL;
+in vec2 q;in vec4 a;in vec4 b;uniform mat4 uM;uniform vec3 uRight,uUp;uniform float uT,uKind,uPx,uGust;uniform vec3 uC;out vec2 v;out float vA;out float vL;
 void main(){v=q;vec3 p;float s;vL=b.w;
- if(uKind<.5){float life=fract(a.w+uT*b.x);float z=8.2-life*8.6;p=vec3(a.x+.9*sin(uT*.5+a.w*40.)+.4*sin(uT*1.3+a.w*90.),a.y+.8*cos(uT*.43+a.w*70.)+life*b.y*3.,z);s=.024;float r=uT*b.z+a.w*50.;vec3 e1=vec3(cos(r),sin(r)*cos(r*.7),sin(r)*sin(r*.7)),e2=vec3(-sin(r*.7)*.4,cos(r*.7),sin(r*1.1));p+=normalize(e1)*q.x*s+normalize(e2)*q.y*s*1.35;vA=smoothstep(0.,.05,life)*smoothstep(1.,.98,life);}
+ if(uKind<.5){float life=fract(a.w+uT*b.x);float z=8.2-life*8.6;p=vec3(a.x+.9*sin(uT*.5+a.w*40.)+.4*sin(uT*1.3+a.w*90.),a.y+.8*cos(uT*.43+a.w*70.)+life*b.y*3.+uGust*(.5+fract(a.w*7.)*1.4)*(.4+.6*smoothstep(0.,3.,z)),z);s=.024;float r=uT*b.z+a.w*50.;vec3 e1=vec3(cos(r),sin(r)*cos(r*.7),sin(r)*sin(r*.7)),e2=vec3(-sin(r*.7)*.4,cos(r*.7),sin(r*1.1));p+=normalize(e1)*q.x*s+normalize(e2)*q.y*s*1.35;vA=smoothstep(0.,.05,life)*smoothstep(1.,.98,life);}
  else if(uKind<1.5){float r=a.w*6.28+.2*sin(uT*.2+a.w*9.);vec2 k=vec2(cos(r)*q.x-sin(r)*q.y*1.35,sin(r)*q.x+cos(r)*q.y*1.35)*.027;p=vec3(a.xy+k,-.445+.004*sin(uT*1.1+a.x*3.));vA=1.;}
  else{p=a.xyz+vec3(sin(uT*.11+a.w*50.),cos(uT*.09+a.w*31.),.5*sin(uT*.13+a.w*77.))*.7;float d=distance(p,uC);s=.0016+.0022*b.x+max(0.,.9-d)*.004;p+=uRight*q.x*s+uUp*q.y*s;vA=(.35+.65*sin(uT*b.y+a.w*60.))*smoothstep(.15,.6,d)*smoothstep(14.,5.,d);}
  gl_Position=uM*vec4(p,1.);if(uKind<1.5)vA*=clamp(s*uPx/gl_Position.w*.8,0.,1.);}`;
@@ -129,7 +153,7 @@ S.boot = function (canvas) {
     const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i), k = a.name.replace("[0]", ""); u[k] = gl.getUniformLocation(p, a.name); }
     return { p, u };
   }
-  const P = { world: prog(VS_WORLD, FS_WORLD, "world"), water: prog(VS_WORLD, FS_WATER, "water"), sim: prog(VS_FULL, FS_SIM, "sim"), blur: prog(VS_FULL, FS_BLUR, "blur"), post: prog(VS_FULL, FS_POST, "post"), quad: prog(VS_QUAD, FS_QUAD, "quad"), petal: prog(VS_PETAL, FS_PETAL, "petal") };
+  const P = { world: prog(VS_WORLD, FS_WORLD, "world"), water: prog(VS_WORLD, FS_WATER, "water"), sim: prog(VS_FULL, FS_SIM, "sim"), blur: prog(VS_FULL, FS_BLUR, "blur"), post: prog(VS_FULL, FS_POST, "post"), train: prog(VS_TRAIN, FS_TRAIN, "train"), quad: prog(VS_QUAD, FS_QUAD, "quad"), petal: prog(VS_PETAL, FS_PETAL, "petal") };
   const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const vao0 = gl.createVertexArray();
   const black = tex1(0, 0, 0), grey = tex1(20, 30, 34);
@@ -154,10 +178,10 @@ S.boot = function (canvas) {
   const pool = grid(-4.32, 4.32, -6, 74, S.W), sea = grid(-850, 850, 72, 850, S.W), rideSea = grid(-850, 850, -850, 850, -1.15);
   const texMesh = { pool, sea, rideSea };
   // ---- targets
-  let W = 0, H = 0, main, blA, blB;
+  let W = 0, H = 0, main, blA, blB, mirT;
   function rt(w, h, o = {}) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); if (o.f) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, w, h, 0, gl.RG, gl.HALF_FLOAT, null); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); let d = null; if (o.depth) { d = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d); } const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { t, f, d, w, h, ok }; }
   const kill = (r) => { if (!r) return; gl.deleteTexture(r.t); gl.deleteFramebuffer(r.f); if (r.d) gl.deleteRenderbuffer(r.d); };
-  function size(w, h) { if (w === W && h === H) return; W = w; H = h; canvas.width = w; canvas.height = h; [main, blA, blB].forEach(kill); main = rt(w, h, { depth: true }); blA = rt(Math.max(2, w >> 2), Math.max(2, h >> 2)); blB = rt(Math.max(2, w >> 2), Math.max(2, h >> 2)); }
+  function size(w, h) { if (w === W && h === H) return; W = w; H = h; canvas.width = w; canvas.height = h; [main, blA, blB, mirT].forEach(kill); main = rt(w, h, { depth: true }); mirT = rt(Math.max(2, w * .6 | 0), Math.max(2, h * .6 | 0), { depth: true }); blA = rt(Math.max(2, w >> 2), Math.max(2, h >> 2)); blB = rt(Math.max(2, w >> 2), Math.max(2, h >> 2)); }
   // ---- wave sim, a window that follows you down the pool
   const SW = 192, SH = 512, box = [-4.3, 0, 8.6, 23]; let simA = null, simB = null, simOK = !!(fl || hf); const drops = [];
   if (simOK) { simA = rt(SW, SH, { f: 1 }); simB = rt(SW, SH, { f: 1 }); simOK = simA.ok && simB.ok; if (simOK) for (const s of [simA, simB]) { gl.bindFramebuffer(gl.FRAMEBUFFER, s.f); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); } }
@@ -202,25 +226,34 @@ S.boot = function (canvas) {
   const view = (S.view = { w: "dead", a: null, b: null, mix: 0, fade: 0, wet: 0, white: 0 }); // a/b: {n, eye, mir, mask}
   const HAZE = { dead: [.065, .105, .110, .0042], live: [.30, .215, .15, .0016], ride: [.03, .045, .085, .0] };
   function common(pr, t) { const u = pr.u, h = HAZE[view.w]; gl.useProgram(pr.p); gl.uniform1f(u.uT, t); gl.uniform3fv(u.uC, cam.p); gl.uniform1f(u.uDead, view.w === "dead" ? 1 : 0); gl.uniform1f(u.uRide, view.w === "ride" ? 1 : 0); gl.uniformMatrix4fv(u.uM, false, M); if (u.uHaze) { gl.uniform3f(u.uHaze, h[0], h[1], h[2]); gl.uniform1f(u.uHazeK, h[3]); } }
+  // ---- the train. mode: parked (it's in the pictures already), moving (drawn from cap_*/mir_* photos), away (pictures patched to an empty track)
+  const T = (S.tr = { mode: "parked", dy: 0, v: 0, glow: 0, gust: 0, sets: {} }), NONE = [2, 2, 3, 3], ov = (u, uR, i, o) => { bind(i, o ? o.t : black, u); gl.uniform4fv(uR, o ? o.r : NONE); };
+  function between(set, y) { let i = 0; while (i < set.length - 1 && set[i + 1].p[1] > y) i++; const a = set[i], b = set[Math.min(i + 1, set.length - 1)]; if (a === b || y >= a.p[1]) return [a, a, 0]; const k = Math.min(1, (a.p[1] - y) / (a.p[1] - b.p[1])), q = Math.max(0, Math.min(1, (k - .2) / .6)); return [a, b, q * q * (3 - 2 * q)]; }
+  function drawTrain(a, b, mix, mir, photo) { // mir: draw it upside down under the water. photo: which side the photos are from
+    const g = geos.train, C = cam.p, hi = C[2] > 4, set = T.sets[photo ? (hi ? "mz" : "mp") : hi ? "cz" : C[0] < 3.2 ? "cw" : "cp"]; if (!g || !set) return; const [c0, c1, k] = between(set, C[1] - T.dy), pr = P.train, u = pr.u; gl.useProgram(pr.p); gl.uniformMatrix4fv(u.uM, false, M); gl.uniform1f(u.uS, 1 / 300); gl.uniform1f(u.uDy, T.dy); gl.uniform1f(u.uMir, mir ? 1 : 0); gl.uniform1f(u.uW, S.W); gl.uniform1f(u.uT, last);
+    const e = photo ? "mir" : "eye", np = (v) => (photo ? [v.p[0], v.p[1], 2 * S.W - v.p[2]] : v.p), own = photo ? 0 : 1 - Math.min(1, Math.max(0, (T.dy - .4) / 5)); gl.uniform1f(u.uHull, photo ? 1 : 0); bind(0, c0.t, u.uC0); bind(1, c1.t, u.uC1); bind(2, a[e] || grey, u.uA); bind(3, b[e] || a[e] || grey, u.uB); ov(u.uDA, u.uRDA, 4, photo ? null : a.det); gl.uniform3fv(u.uK0, c0.p); gl.uniform3fv(u.uK1, c1.p); gl.uniform4fv(u.uR0, c0.r); gl.uniform4fv(u.uR1, c1.r); gl.uniform1f(u.uKm, k); gl.uniform1f(u.uMix, mix); gl.uniform1f(u.uOwn, own * own * (3 - 2 * own)); gl.uniform1f(u.uBlur, T.v * .022); gl.uniform3fv(u.uNA, np(a)); gl.uniform3fv(u.uNB, np(b));
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
+  }
   let last = 0;
   S.frame = function (ms) {
     const t = ms / 1000, dt = Math.min(.05, t - last); last = t; if (!W || !view.a) return; camera(); if (view.w === "dead") stepFish(dt, cam.p[1]); stepSim(dt);
-    const a = view.a, b = view.b || a, mix = view.b ? view.mix : 0, g = geos[view.w];
+    const a = view.a, b = view.b || a, mix = view.b ? view.mix : 0, g = geos[view.w], land = view.w !== "ride", dead = view.w === "dead", gone = land && (T.mode !== "parked" || (dead && !!T.sets.mp && !!geos.train)), rolling = gone && T.mode !== "away";
+    if (rolling) { gl.bindFramebuffer(gl.FRAMEBUFFER, mirT.f); gl.viewport(0, 0, mirT.w, mirT.h); gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); drawTrain(a, b, mix, true, dead); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, main.f); gl.viewport(0, 0, W, H); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    let pr = P.world, u = pr.u; common(pr, t); bind(0, a.eye || grey, u.uA); bind(1, b.eye || a.eye || grey, u.uB); gl.uniform3fv(u.uNA, a.p); gl.uniform3fv(u.uNB, b.p); gl.uniform1f(u.uMix, mix);
-    if (g) { gl.uniform1f(u.uS, 1 / 300); gl.uniform3f(u.uOff, 0, 0, 0); gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0); }
+    let pr = P.world, u = pr.u; common(pr, t); bind(0, a.eye || grey, u.uA); bind(1, b.eye || a.eye || grey, u.uB); gl.uniform3fv(u.uNA, a.p); gl.uniform3fv(u.uNB, b.p); gl.uniform1f(u.uMix, mix); ov(u.uDA, u.uRDA, 2, a.det); ov(u.uDB, u.uRDB, 3, b.det); ov(u.uPA, u.uRPA, 4, dead ? null : a.gap); ov(u.uPB, u.uRPB, 5, dead ? null : b.gap); gl.uniform1f(u.uAway, gone && !dead ? 1 : 0); gl.uniform3f(u.uTr, 38.85 + T.dy, T.glow, T.dy);
+    if (g) { gl.uniform1f(u.uS, 1 / 300); gl.uniform3f(u.uOff, 0, 0, 0); gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0); if (view.w === "live" && !gone && geos.train) { gl.bindVertexArray(geos.train.vao); gl.drawElements(gl.TRIANGLES, geos.train.n, gl.UNSIGNED_INT, 0); } }
     gl.uniform1f(u.uS, 1); gl.uniform3fv(u.uOff, cam.p); gl.bindVertexArray(sky.vao); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); gl.drawArrays(gl.TRIANGLES, 0, sky.n); gl.depthMask(true);
     gl.enable(gl.BLEND);
     // water: the per-pixel mask decides what's in front of it, so no depth test while standing still
-    pr = P.water; u = pr.u; common(pr, t); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); bind(0, a.eye || grey, u.uA); bind(1, b.eye || a.eye || grey, u.uB); bind(2, a.mir || black, u.uMA); bind(3, b.mir || a.mir || black, u.uMB); bind(4, a.mask || black, u.uKA); bind(5, b.mask || a.mask || black, u.uKB); if (simOK) bind(6, simA.t, u.uSim); gl.uniform1f(u.uSimOn, simOK ? 1 : 0); gl.uniform4fv(u.uBox, box);
+    pr = P.water; u = pr.u; common(pr, t); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); bind(0, a.eye || grey, u.uA); bind(1, b.eye || a.eye || grey, u.uB); bind(2, a.mir || black, u.uMA); bind(3, b.mir || a.mir || black, u.uMB); { const mk = (v) => (gone && !dead && v.maskV) || v.mask; bind(4, mk(a) || black, u.uKA); bind(5, mk(b) || mk(a) || black, u.uKB); } { const q = dead ? "mgap" : "gap"; ov(u.uPA, u.uRPA, 7, a[q]); ov(u.uPB, u.uRPB, 8, b[q]); } bind(9, mirT.t, u.uTR); gl.uniform1f(u.uTRon, rolling ? 1 : 0); gl.uniform1f(u.uAway, gone ? 1 : 0); if (simOK) bind(6, simA.t, u.uSim); gl.uniform1f(u.uSimOn, simOK ? 1 : 0); gl.uniform4fv(u.uBox, box);
     gl.uniform3fv(u.uNA, a.p); gl.uniform3fv(u.uNB, b.p); gl.uniform1f(u.uMix, mix); gl.uniform1f(u.uW, view.w === "ride" ? -1.15 : S.W); gl.uniform1f(u.uS, 1); gl.uniform3f(u.uOff, 0, 0, 0); if (u.uFish) { gl.uniform4fv(u.uFish, new Float32Array(fish.flatMap((f) => [f.x, f.y, f.a, f.ph]))); gl.uniform4fv(u.uFishB, new Float32Array(fish.flatMap((f) => [...f.c, f.s]))); }
     if (mix <= .001) gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
-    for (const m of view.w === "ride" ? [rideSea] : view.w === "live" ? [sea, pool] : [pool]) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n); } gl.enable(gl.DEPTH_TEST);
+    for (const m of view.w === "ride" ? [rideSea] : view.w === "live" ? [sea, pool] : [pool]) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n); } gl.enable(gl.DEPTH_TEST); if (rolling && !dead) drawTrain(a, b, mix, false, false); gl.depthMask(false);
     // live pictures
     pr = P.quad; u = pr.u; common(pr, t); bind(1, (mix > .5 ? b : a).eye || grey, u.uA); gl.uniform3fv(u.uNA, (mix > .5 ? b : a).p);
     for (const q of quads) { if (!(q.worlds || ["dead", "live"]).includes(view.w)) continue; const al = q.alphaFn ? q.alphaFn(view.w, t) : q.alpha; if (al <= 0) continue; const n = q.normal; if (n) { const c = q.centre; if ((cam.p[0] - c[0]) * n[0] + (cam.p[1] - c[1]) * n[1] + (cam.p[2] - c[2]) * n[2] < 0) continue; } if (q.glow) gl.blendFunc(gl.ONE, gl.ONE); else gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); bind(0, q.tex, u.uTex); gl.uniform1f(u.uMode, q.glow ? 1 : 0); gl.uniform1f(u.uGain, q.gain || 1); gl.uniform1f(u.uAlpha, al); gl.bindVertexArray(q.m.vao); gl.drawArrays(gl.TRIANGLES, 0, q.m.n); }
     // petals, dust
-    pr = P.petal; u = pr.u; gl.useProgram(pr.p); gl.uniformMatrix4fv(u.uM, false, M); gl.uniform1f(u.uT, t); gl.uniform1f(u.uPx, H * cam.f / 2); gl.uniform3fv(u.uRight, right); gl.uniform3fv(u.uUp, up); gl.uniform3fv(u.uC, cam.p); const I = (k, i) => { gl.uniform1f(u.uKind, k); gl.bindVertexArray(i.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, i.n); };
+    pr = P.petal; u = pr.u; gl.useProgram(pr.p); gl.uniformMatrix4fv(u.uM, false, M); gl.uniform1f(u.uT, t); gl.uniform1f(u.uPx, H * cam.f / 2); gl.uniform1f(u.uGust, T.gust); gl.uniform3fv(u.uRight, right); gl.uniform3fv(u.uUp, up); gl.uniform3fv(u.uC, cam.p); const I = (k, i) => { gl.uniform1f(u.uKind, k); gl.bindVertexArray(i.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, i.n); };
     if (view.w === "dead") { gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniform3f(u.uCol, 1, 1, 1); I(1, floaters); I(0, fall); }
     gl.blendFunc(gl.ONE, gl.ONE); const dc = { dead: [.30, .40, .40], live: [.34, .25, .15], ride: [.05, .04, .03] }[view.w]; gl.uniform3fv(u.uCol, dc); I(2, dust); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     // bloom + finish
@@ -228,6 +261,6 @@ S.boot = function (canvas) {
     for (const [x, y, s, d] of [[0, 1.6, blA, blB], [3.4, 0, blB, blA], [0, 3.4, blA, blB]]) { gl.bindFramebuffer(gl.FRAMEBUFFER, d.f); bind(0, s.t, u.uP); gl.uniform2f(u.uDir, x / blA.w, y / blA.h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); pr = P.post; u = pr.u; gl.useProgram(pr.p); bind(0, main.t, u.uP); bind(1, blB.t, u.uG); gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uT, t % 1000); gl.uniform1f(u.uFade, view.fade); gl.uniform1f(u.uWet, view.wet); gl.uniform1f(u.uWhite, view.white); gl.uniform1f(u.uDead, view.w === "dead" ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
-  Object.assign(S, { gl, maxTex, setTex, loadGeo, size, simCentre, drop, scare, quad, dustAround, pushPetals, fish });
+  Object.assign(S, { gl, maxTex, setTex, loadGeo, size, simCentre, simBox: () => box, drop, scare, quad, dustAround, pushPetals, fish });
   return S;
 };

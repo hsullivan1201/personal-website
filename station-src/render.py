@@ -35,18 +35,28 @@ def tonemap(a, ev):
     a = np.maximum(a[..., :3], 0)*2**ev; l = a.max(-1, keepdims=True); w = np.clip((l-1)/(l+5), 0, 1)**1.2; a = a*(1-w)+l*w
     x = a*.75; y = (x*(2.51*x+.03))/(x*(2.43*x+.59)+.14); y = np.clip(y, 0, 1); return np.where(y <= .0031308, y*12.92, 1.055*y**(1/2.4)-.055)
 
-def render(pos, path, width, spp, mirror=False, persp=None, ev=0.):
+def render(pos, path, width, spp, mirror=False, persp=None, ev=0., alpha=False):
     s = bpy.context.scene; s.render.engine = 'CYCLES'; c = s.cycles; c.device = 'CPU'; c.samples = spp; c.use_adaptive_sampling = spp > 16; c.adaptive_threshold = .03; c.denoising_prefilter = 'ACCURATE'; c.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'
     c.max_bounces = 7; c.diffuse_bounces = 4; c.glossy_bounces = 3; c.transmission_bounces = 3; c.caustics_reflective = c.caustics_refractive = False; c.sample_clamp_indirect = 4; c.use_light_tree = True; s.render.use_persistent_data = True
     cam = s.camera
     if cam is None: cd = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', cd); bpy.context.collection.objects.link(cam); s.camera = cam; cam['below'] = False
     x, y, z = pos; cam.location = (x, y, 2*W-z if mirror else z); cd = cam.data; cd.clip_start = .02; cd.clip_end = 3000
     for o in bpy.data.objects:
-        if o.type in ('MESH', 'FONT'): o.visible_camera = not (mirror and o.get('below'))
+        if o.type in ('MESH', 'FONT', 'CURVE'): o.visible_camera = not ((mirror and o.get('below')) or o.get('envhide'))
     if persp: cd.type = 'PERSP'; cd.angle = persp[2]; cam.rotation_euler = (math.pi/2+persp[1], 0, persp[0]); s.render.resolution_x = width; s.render.resolution_y = width*9//16
     else: cd.type = 'PANO'; cd.panorama_type = 'EQUIRECTANGULAR'; cam.rotation_euler = (math.pi/2, 0, 0); s.render.resolution_x = width; s.render.resolution_y = width//2
-    s.render.resolution_percentage = 100; s.render.image_settings.file_format = 'OPEN_EXR'; s.render.image_settings.color_depth = '16'; s.render.filepath = '/tmp/r.exr'
+    s.render.resolution_percentage = 100; s.render.image_settings.file_format = 'OPEN_EXR'; s.render.image_settings.color_depth = '16'; s.render.image_settings.color_mode = 'RGBA' if alpha else 'RGB'; s.render.filepath = '/tmp/r.exr'
     t = time.time(); bpy.ops.render.render(write_still=True)
     im = bpy.data.images.load('/tmp/r.exr', check_existing=False); im.colorspace_settings.name = [i.identifier for i in im.colorspace_settings.bl_rna.properties['name'].enum_items if 'Non' in i.identifier or 'Raw' in i.identifier or i.identifier == 'NONE'][0] if False else im.colorspace_settings.name
     h, wd = im.size[1], im.size[0]; a = np.empty(h*wd*4, np.float32); im.pixels.foreach_get(a); a = a.reshape(h, wd, 4)[::-1]; bpy.data.images.remove(im)
-    np.save(path+'.npy', a[..., :3].astype(np.float16)); from PIL import Image; Image.fromarray((tonemap(a, ev)*255+.5).astype(np.uint8)).save(path+'.png'); print('DONE', path, round(time.time()-t, 1), 's', flush=True)
+    np.save(path+'.npy', a[..., :4 if alpha else 3].astype(np.float16)); from PIL import Image; Image.fromarray((tonemap(a, ev)*255+.5).astype(np.uint8)).save(path+'.png'); print('DONE', path, round(time.time()-t, 1), 's', flush=True)
+
+class Shots:
+    """pieces of a 360: rendered as a crop, with where it goes written down next to it (r = left, top, right, bottom of the full 360, 0-1)"""
+    def __init__(self, out, name, ev, q=1): self.out, self.f, self.ev, self.q = out, f'{out}/{name}.json', ev, q; self.d = json.load(open(self.f)) if os.path.exists(self.f) else {}
+    def shoot(self, name, pos, width, spp, box, mirror=False, alpha=False):
+        if name in self.d and os.path.exists(f'{self.out}/{name}.npy'): return
+        width //= self.q; H = width//2; y0, y1, p0, p1 = box; X0, X1 = int((.5+y0/2/math.pi)*width), math.ceil((.5+y1/2/math.pi)*width); B, T = int((.5+p0/math.pi)*H), math.ceil((.5+p1/math.pi)*H); r = bpy.context.scene.render
+        r.use_border = r.use_crop_to_border = True; r.border_min_x = (X0+.01)/width; r.border_max_x = (X1+.01)/width; r.border_min_y = (B+.01)/H; r.border_max_y = (T+.01)/H
+        render(pos, f'{self.out}/{name}', width, spp, mirror=mirror, ev=self.ev, alpha=alpha); h, w = np.load(f'{self.out}/{name}.npy', mmap_mode='r').shape[:2]; assert (w, h) == (X1-X0, T-B), (name, w, h, X1-X0, T-B)
+        self.d[name] = dict(p=[round(float(v), 3) for v in (pos[0], pos[1], 2*W-pos[2] if mirror else pos[2])], r=[X0/width, 1-T/H, X1/width, 1-B/H]); json.dump(self.d, open(self.f, 'w'), indent=1)
