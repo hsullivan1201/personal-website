@@ -54,6 +54,7 @@
   const TR = S.tr, FAR = 165, DUR = { parked: 48, out: 13, away: 34, in: 13 }, NEXT = { parked: "out", out: "away", away: "in", in: "parked" }; let leg = "away", legT = DUR.away - 3.5, hold = false, stirT = 0;
   const NEED = { live: { cp: "cap_p", cw: "cap_w", cz: "cap_z", mp: null, mz: null }, dead: { mp: "mir_p", mz: "mir_z" } }, sets = {};
   function photos(w) { // every angle of the train this station will need, once
+    if (!NEED[w]) return Promise.resolve();
     return sets[w] || (sets[w] = (async () => { await S.loadGeo("train"); for (const [k, pre] of Object.entries(NEED[w])) { if (!pre) continue; const l = Object.keys(SHOTS).filter((n) => n.startsWith(pre + "_")).sort((a, b) => SHOTS[b].p[1] - SHOTS[a].p[1]); TR.sets[k] = await Promise.all(l.map(async (n) => ({ p: SHOTS[n].p, r: SHOTS[n].r, t: S.setTex(S.gl.createTexture(), await bitmap(S.base + "pano/" + n + ".webp")) }))); } const far = TR.sets.cp; if (w === "live") TR.sets.cw = TR.sets.cw.concat(far.filter((c) => c.p[1] < 0)); sets[w].ok = true; })().catch((e) => { console.warn(e); })), sets[w];
   }
   const smoothOut = (t) => Math.pow(1 - t, 2.3);

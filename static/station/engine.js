@@ -237,7 +237,7 @@ S.boot = function (canvas) {
   let last = 0;
   S.frame = function (ms) {
     const t = ms / 1000, dt = Math.min(.05, t - last); last = t; if (!W || !view.a) return; camera(); if (view.w === "dead") stepFish(dt, cam.p[1]); stepSim(dt);
-    const a = view.a, b = view.b || a, mix = view.b ? view.mix : 0, g = geos[view.w], land = view.w !== "ride", dead = view.w === "dead", gone = land && (T.mode !== "parked" || (dead && !!T.sets.mp && !!geos.train)), rolling = gone && T.mode !== "away";
+    const a = view.a, b = view.b || a, mix = view.b ? view.mix : 0, g = geos[view.w], land = view.w !== "ride", dead = view.w === "dead", gone = land && (T.mode !== "parked" || (dead && !!T.sets.mp && !!T.sets.mz && !!geos.train)), rolling = gone && T.mode !== "away";
     if (rolling) { gl.bindFramebuffer(gl.FRAMEBUFFER, mirT.f); gl.viewport(0, 0, mirT.w, mirT.h); gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); drawTrain(a, b, mix, true, dead); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, main.f); gl.viewport(0, 0, W, H); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     let pr = P.world, u = pr.u; common(pr, t); bind(0, a.eye || grey, u.uA); bind(1, b.eye || a.eye || grey, u.uB); gl.uniform3fv(u.uNA, a.p); gl.uniform3fv(u.uNB, b.p); gl.uniform1f(u.uMix, mix); ov(u.uDA, u.uRDA, 2, a.det); ov(u.uDB, u.uRDB, 3, b.det); ov(u.uPA, u.uRPA, 4, dead ? null : a.gap); ov(u.uPB, u.uRPB, 5, dead ? null : b.gap); gl.uniform1f(u.uAway, gone && !dead ? 1 : 0); gl.uniform3f(u.uTr, 38.85 + T.dy, T.glow, T.dy);
