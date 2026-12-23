@@ -61,6 +61,7 @@
                 <a href="{{ get_url(path="sparrows") }}"><rect x="850" y="520" width="220" height="96" fill="transparent"/><text x="960" y="566" text-anchor="middle">Sparrows</text><text class="sub" x="960" y="597" font-size="22" font-weight="400" text-anchor="middle">small brown birds</text></a>
                 <a href="https://transferhero.app" target="_blank" rel="noopener"><rect x="1190" y="205" width="240" height="96" fill="transparent"/><text x="1204" y="246" font-size="34">Transfer</text><text x="1204" y="282" font-size="34">Hero &#8599;</text></a>
             </g>
+            <g fill="#fff" stroke="#fff" stroke-width="14" stroke-linejoin="round"><path id="st-duck" d="M-150 -30L-128 -12L-95 30L-45 58L20 60L70 40L92 0L84 -34L88 -52L112 -50L146 -56L142 -68L112 -78L96 -100L66 -108L40 -92L36 -62L46 -36L28 -18L-30 -24L-90 -26z" transform="translate(470 862) scale(.42)"/><use href="#st-duck" transform="translate(205 527) scale(.42)"/><use href="#st-duck" transform="translate(138 531) scale(.42)"/><use href="#st-duck" transform="translate(74 526) scale(.42)"/></g>
             <g fill="#231815" font-size="22"><text x="1010" y="978" font-style="italic" fill="#5b6a6a">service continues below</text></g>
             <a href="{{ get_url(path="station/credits.html") }}"><text x="40" y="1004" font-size="22" fill="#231815" text-decoration="underline">Credits</text></a>
         </svg>
@@ -77,12 +78,13 @@
         "horloge": {"title": "this clock is right", "text": "", "go": "horloge républicaine", "href": "{{ get_url(path="horloge") | safe }}"},
         "sparrows": {"title": "field notes", "text": "a whole lab for telling small brown birds apart, by eye and by ear.", "go": "sparrow lab", "href": "{{ get_url(path="sparrows") | safe }}"},
         "logs": {"title": "logs", "text": "{% if home.pages %}{{ home.pages | length }} so far. take one.{% else %}posts forthcoming, eventually.{% endif %}", "go": "read", "href": "{{ get_url(path="/") | safe }}#logs"},
+        "ticket": {"title": "parking ticket", "text": "swan boat no. 7, last seen on the tidal basin. parked in a metro station since the water came up. fine: one fish."},
         "arrivals": {"title": "next train", "text": "this board only does this line. for trains that exist, i made transferhero: dc metro transfers with live car positions.", "go": "transferhero.app ↗", "href": "https://transferhero.app", "out": true}
     }
 }
 </script>
 <script>
-if (document.documentElement.classList.contains("station-on")) ["{{ get_url(path="station/engine.js", cachebust=true) | safe }}", "{{ get_url(path="station/sound.js", cachebust=true) | safe }}", "{{ get_url(path="station/station.js", cachebust=true) | safe }}"].forEach(function (u) { var s = document.createElement("script"); s.src = u; s.async = false; document.head.appendChild(s); });
+if (document.documentElement.classList.contains("station-on")) ["{{ get_url(path="station/engine.js", cachebust=true) | safe }}", "{{ get_url(path="station/sound.js", cachebust=true) | safe }}", "{{ get_url(path="station/animals.js", cachebust=true) | safe }}", "{{ get_url(path="station/station.js", cachebust=true) | safe }}"].forEach(function (u) { var s = document.createElement("script"); s.src = u; s.async = false; document.head.appendChild(s); });
 </script>
 {% endblock top %}
 

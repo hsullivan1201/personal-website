@@ -41,16 +41,20 @@
 #st-sound[aria-pressed="false"] .w, #st-sound[aria-pressed="true"] .x { display: none; }
 
 /* things you can touch */
-#st-spots { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#st-spots { position: absolute; inset: 0; isolation: isolate; pointer-events: none; overflow: hidden; }
 #station .st-spot, #station .st-walk { position: absolute; left: 0; top: 0; pointer-events: auto; transition: opacity .35s; }
 #station .st-spot { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
 .st-spot i { position: absolute; left: 50%; top: 50%; width: 11px; height: 11px; margin: -5.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #0005, 0 0 16px 4px #ffd9a08c; animation: st-dot 2.8s ease-in-out infinite; transition: width .16s, height .16s, margin .16s; }
+.st-spot.bare i { display: none; }
+#station .st-spot:not(.bare), #station .st-walk { z-index: 1; }
+.st-spot.bare:focus-visible { border-radius: 50%; }
 .st-spot.wet i { background: #ffc06a; box-shadow: 0 0 0 2px #0005, 0 0 22px 6px #ffa53a99; }
 @keyframes st-dot { 50% { transform: scale(.72); } }
 .st-spot:hover i, .st-spot:focus-visible i { width: 17px; height: 17px; margin: -8.5px; animation: none; }
 .st-spot span { position: absolute; left: 40px; top: 50%; transform: translate(-6px, -50%); white-space: nowrap; padding: 6px 10px; background: var(--brown); font-weight: 600; font-size: 14px; opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none; }
 .st-spot.flip span { left: auto; right: 40px; transform: translate(6px, -50%); }
 #station .st-spot:is(:hover, :focus-visible, .near) span { opacity: 1; transform: translate(0, -50%); }
+@media (hover: none) { #station .st-spot.bare:not(.near) span { opacity: 0; } }
 #station .st-walk { width: 72px; height: 72px; }
 .st-walk svg { width: 100%; height: 100%; fill: #fff2; stroke: #fff; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px #000a); opacity: .72; transition: opacity .15s, fill .15s; }
 .st-walk path { fill: none; stroke-width: 3; }
@@ -66,6 +70,7 @@
 #station #st-card h2 { font-size: 24px; font-weight: 700; line-height: 1.1; letter-spacing: -.015em; color: #221813; padding-right: 30px; margin-bottom: 8px; }
 #station #st-card p { margin-bottom: 16px; }
 #station #st-card a { display: inline-block; padding: 9px 15px; background: #221813; color: #fff; font-weight: 600; text-decoration: none; }
+#station #st-card a[hidden] { display: none; }
 #station #st-card a:hover { background: #bf0d3e; }
 #station #st-card button { position: absolute; right: 6px; top: 6px; width: 40px; height: 40px; font-size: 26px; line-height: 1; }
 

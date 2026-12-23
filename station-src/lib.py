@@ -53,6 +53,14 @@ def lathe(prof, at, mat, n=32, proxy=False):
         for k in range(n): f.append((i*n+k, i*n+(k+1)%n, (i+1)*n+(k+1)%n, (i+1)*n+k))
     return mesh('lathe', v, f, mat, proxy, smooth=True)
 
+def write_geo(parts, path):
+    """the rough shape of the place, for the browser: welded, 16 bit, 300 units to the metre"""
+    V, F, o = [], [], 0
+    for v, f in parts: V.append(v); F.append(np.asarray(f)+o); o += len(v)
+    V = np.concatenate(V); F = np.concatenate(F); q = np.round(V*300).astype(np.int64); assert abs(q).max() < 32768, 'geometry past 109 m does not fit in 16 bits'; u, inv = np.unique(q, axis=0, return_inverse=True); F = inv.reshape(-1)[F]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
+    with open(path, 'wb') as fh: np.array([len(u), len(F)], np.uint32).tofile(fh); u.astype(np.int16).tofile(fh); (b'' if len(u) % 2 == 0 else fh.write(b'\0\0')); F.astype(np.uint32).tofile(fh)
+    print(path, len(u), len(F), flush=True)
+
 FONT = None
 def text(s, at, size, rot, mat, align='LEFT', depth=.004, vertical=False):
     global FONT

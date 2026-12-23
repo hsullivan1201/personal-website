@@ -15,4 +15,4 @@ build_search_index = false
 [extra]
 # Put all your custom variables here
 generate_feed = true
-station_version = "3"   # bump when the renders in static/station/pano change
+station_version = "4"   # bump when the renders in static/station/pano change

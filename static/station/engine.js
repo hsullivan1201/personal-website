@@ -77,7 +77,7 @@ void main(){vec3 V=vP-uC;float dist=length(V);V/=dist;vec3 mA=vP-uNA,mB=vP-uNB;
   for(int i=0;i<7;i++){float k=(float(i)-3.)/3.;vec3 r2=normalize(vec3(M0.x+sg.x*.10+k*.012,M0.y,max(.012,M0.z+sg.y*.12+(k+.9)*rough*(.4+gl))));open+=uRide>.5?eq(uMA,r2).rgb:night(vec3(uC.xy,0.),r2);}open*=.15*(.72+.6*gl);if(uTRon>.5&&uDead<.5){vec4 q=uM*vec4(vP+vec3(sg.x*.5,sg.y*1.2,(gl-.5)*.9),1.);vec4 tr=texture(uTR,q.xy/q.w*.5+.5);open=open*(1.-tr.a)+tr.rgb*.8;tra=tr.a*.5;}}
  if(sea<.999){vec3 cA=vec3(uNA.xy,2.*uW-uNA.z),cB=vec3(uNB.xy,2.*uW-uNB.z);float reach=3.5;vec3 bend=(Rv-reflect(V,vec3(0,0,1)))*reach;if(uDead>.5&&uAway>0.){refl=withGap(uMA,uPA,uRPA,vP+bend-cA);if(uMix>.001)refl=mix(refl,withGap(uMB,uPB,uRPB,vP+bend-cB),uMix);}else{refl=eq(uMA,vP+bend-cA).rgb;if(uMix>.001)refl=mix(refl,eq(uMB,vP+bend-cB).rgb,uMix);}refl*=uDead>.5?1.18:.95;
   if(uDead>.5)refl+=vec3(.004,.026,.030)*smoothstep(.10,.0,dot(refl,vec3(.33)));
-  if(uTRon>.5&&uDead>.5){vec4 q=uM*vec4(vP+bend*vec3(1.,1.,-1.),1.);vec4 tr=texture(uTR,q.xy/q.w*.5+.5);refl=refl*(1.-tr.a)+tr.rgb*1.18;tra=tr.a;}}
+  if(uTRon>.1&&uDead>.5){vec4 q=uM*vec4(vP+bend*vec3(1.,1.,-1.)*uTRon,1.);vec4 tr=texture(uTR,q.xy/q.w*.5+.5);refl=refl*(1.-tr.a)+tr.rgb*1.18;tra=tr.a;}}
  refl=mix(refl,open,sea);
  /* what's under it */
  vec3 Tv=normalize(V+vec3(g*.07,0.));vec3 uD=mix(mA,mA+Tv*2.,.5)+vec3(g*.10,0.),under;if(uDead<.5&&uAway>0.){under=withGap(uA,uPA,uRPA,uD);if(uMix>.001)under=mix(under,withGap(uB,uPB,uRPB,mB+vec3(g*.10,0.)),uMix);}else{under=eq(uA,uD).rgb;if(uMix>.001)under=mix(under,eq(uB,mB+vec3(g*.10,0.)).rgb,uMix);}
@@ -128,6 +128,13 @@ const FS_QUAD = COMMON + LIGHT + `
 in vec2 v;in vec3 vP;uniform sampler2D uTex,uA;uniform vec3 uNA;uniform float uMode,uGain,uAlpha;out vec4 o;
 void main(){vec4 t=texture(uTex,v);if(uMode>.5){vec3 c=t.rgb*uGain;o=vec4(haze(c,vP)*uAlpha,0.);return;}
  vec3 l=eq(uA,vP-uNA).rgb;vec3 c=t.rgb*mix(l*1.12,vec3(dot(l,vec3(.33))),.25)*uGain;o=vec4(haze(c,vP),t.a*uAlpha);}`;
+/* the animals: flat pictures standing where they stood when the picture was taken. two frames, blended */
+const VS_SPRITE = `#version 300 es
+uniform mat4 uM;uniform vec3 uQ[4];uniform float uMir,uW;out vec2 v;out vec3 vP;void main(){int i=gl_VertexID<3?gl_VertexID:(gl_VertexID==3?0:gl_VertexID-2);vec3 p=uQ[i];v=vec2(i==1||i==2?1.:0.,i>1?1.:0.);vP=p;if(uMir>.5)p.z=2.*uW-p.z;gl_Position=uM*vec4(p,1.);}`;
+const FS_SPRITE = COMMON + LIGHT + `
+in vec2 v;in vec3 vP;uniform sampler2D uTex;uniform vec4 uF0,uF1;uniform float uK,uAlpha;uniform vec3 uTint;out vec4 o;
+vec4 fr(vec4 F){vec4 c=texture(uTex,F.xy+clamp(v,.004,.996)*F.zw);return vec4(c.rgb*c.a,c.a);}
+void main(){vec4 c=uK<.999?mix(fr(uF0),fr(uF1),uK):fr(uF1);if(c.a<.004)discard;c.rgb=haze(c.rgb/c.a*uTint,vP)*c.a;o=c*uAlpha;}`;
 /* petals and dust */
 const VS_PETAL = `#version 300 es
 in vec2 q;in vec4 a;in vec4 b;uniform mat4 uM;uniform vec3 uRight,uUp;uniform float uT,uKind,uPx,uGust;uniform vec3 uC;out vec2 v;out float vA;out float vL;
@@ -153,7 +160,7 @@ S.boot = function (canvas) {
     const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i), k = a.name.replace("[0]", ""); u[k] = gl.getUniformLocation(p, a.name); }
     return { p, u };
   }
-  const P = { world: prog(VS_WORLD, FS_WORLD, "world"), water: prog(VS_WORLD, FS_WATER, "water"), sim: prog(VS_FULL, FS_SIM, "sim"), blur: prog(VS_FULL, FS_BLUR, "blur"), post: prog(VS_FULL, FS_POST, "post"), train: prog(VS_TRAIN, FS_TRAIN, "train"), quad: prog(VS_QUAD, FS_QUAD, "quad"), petal: prog(VS_PETAL, FS_PETAL, "petal") };
+  const P = { world: prog(VS_WORLD, FS_WORLD, "world"), water: prog(VS_WORLD, FS_WATER, "water"), sim: prog(VS_FULL, FS_SIM, "sim"), blur: prog(VS_FULL, FS_BLUR, "blur"), post: prog(VS_FULL, FS_POST, "post"), train: prog(VS_TRAIN, FS_TRAIN, "train"), quad: prog(VS_QUAD, FS_QUAD, "quad"), petal: prog(VS_PETAL, FS_PETAL, "petal"), sprite: prog(VS_SPRITE, FS_SPRITE, "sprite") };
   const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const vao0 = gl.createVertexArray();
   const black = tex1(0, 0, 0), grey = tex1(20, 30, 34);
@@ -234,24 +241,26 @@ S.boot = function (canvas) {
     const e = photo ? "mir" : "eye", np = (v) => (photo ? [v.p[0], v.p[1], 2 * S.W - v.p[2]] : v.p), own = photo ? 0 : 1 - Math.min(1, Math.max(0, (T.dy - .4) / 5)); gl.uniform1f(u.uHull, photo ? 1 : 0); bind(0, c0.t, u.uC0); bind(1, c1.t, u.uC1); bind(2, a[e] || grey, u.uA); bind(3, b[e] || a[e] || grey, u.uB); ov(u.uDA, u.uRDA, 4, photo ? null : a.det); gl.uniform3fv(u.uK0, c0.p); gl.uniform3fv(u.uK1, c1.p); gl.uniform4fv(u.uR0, c0.r); gl.uniform4fv(u.uR1, c1.r); gl.uniform1f(u.uKm, k); gl.uniform1f(u.uMix, mix); gl.uniform1f(u.uOwn, own * own * (3 - 2 * own)); gl.uniform1f(u.uBlur, T.v * .022); gl.uniform3fv(u.uNA, np(a)); gl.uniform3fv(u.uNB, np(b));
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
   }
+  function drawSprites(l, t, mir) { if (!l.length) return; const pr = P.sprite, u = pr.u; common(pr, t); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(vao0); gl.uniform1f(u.uMir, mir ? 1 : 0); gl.uniform1f(u.uW, S.W); for (const s of l) { if (s.depth && !mir) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST); bind(0, s.t, u.uTex); gl.uniform3fv(u.uQ, new Float32Array(s.q.flat())); gl.uniform4fv(u.uF0, s.f0); gl.uniform4fv(u.uF1, s.f1); gl.uniform1f(u.uK, s.k); gl.uniform1f(u.uAlpha, s.a); gl.uniform3fv(u.uTint, s.tint || [1, 1, 1]); gl.drawArrays(gl.TRIANGLES, 0, 6); } gl.enable(gl.DEPTH_TEST); }
   let last = 0;
   S.frame = function (ms) {
     const t = ms / 1000, dt = Math.min(.05, t - last); last = t; if (!W || !view.a) return; camera(); if (view.w === "dead") stepFish(dt, cam.p[1]); stepSim(dt);
-    const a = view.a, b = view.b || a, mix = view.b ? view.mix : 0, g = geos[view.w], land = view.w !== "ride", dead = view.w === "dead", gone = land && (T.mode !== "parked" || (dead && !!T.sets.mp && !!T.sets.mz && !!geos.train)), rolling = gone && T.mode !== "away";
-    if (rolling) { gl.bindFramebuffer(gl.FRAMEBUFFER, mirT.f); gl.viewport(0, 0, mirT.w, mirT.h); gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); drawTrain(a, b, mix, true, dead); }
+    const a = view.a, b = view.b || a, mix = view.b ? view.mix : 0, g = geos[view.w], land = view.w !== "ride", dead = view.w === "dead", gone = land && (T.mode !== "parked" || (dead && !!T.sets.mp && !!T.sets.mz && !!geos.train)), rolling = gone && T.mode !== "away", [here, below] = S.zoo.step(dt), under = rolling || below.length > 0;
+    if (under) { gl.bindFramebuffer(gl.FRAMEBUFFER, mirT.f); gl.viewport(0, 0, mirT.w, mirT.h); gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); drawSprites(below, t, true); if (rolling) drawTrain(a, b, mix, true, dead); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, main.f); gl.viewport(0, 0, W, H); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     let pr = P.world, u = pr.u; common(pr, t); bind(0, a.eye || grey, u.uA); bind(1, b.eye || a.eye || grey, u.uB); gl.uniform3fv(u.uNA, a.p); gl.uniform3fv(u.uNB, b.p); gl.uniform1f(u.uMix, mix); ov(u.uDA, u.uRDA, 2, a.det); ov(u.uDB, u.uRDB, 3, b.det); ov(u.uPA, u.uRPA, 4, dead ? null : a.gap); ov(u.uPB, u.uRPB, 5, dead ? null : b.gap); gl.uniform1f(u.uAway, gone && !dead ? 1 : 0); gl.uniform3f(u.uTr, 38.85 + T.dy, T.glow, T.dy);
     if (g) { gl.uniform1f(u.uS, 1 / 300); gl.uniform3f(u.uOff, 0, 0, 0); gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0); if (view.w === "live" && !gone && geos.train) { gl.bindVertexArray(geos.train.vao); gl.drawElements(gl.TRIANGLES, geos.train.n, gl.UNSIGNED_INT, 0); } }
     gl.uniform1f(u.uS, 1); gl.uniform3fv(u.uOff, cam.p); gl.bindVertexArray(sky.vao); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); gl.drawArrays(gl.TRIANGLES, 0, sky.n); gl.depthMask(true);
     gl.enable(gl.BLEND);
     // water: the per-pixel mask decides what's in front of it, so no depth test while standing still
-    pr = P.water; u = pr.u; common(pr, t); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); bind(0, a.eye || grey, u.uA); bind(1, b.eye || a.eye || grey, u.uB); bind(2, a.mir || black, u.uMA); bind(3, b.mir || a.mir || black, u.uMB); { const mk = (v) => (gone && !dead && v.maskV) || v.mask; bind(4, mk(a) || black, u.uKA); bind(5, mk(b) || mk(a) || black, u.uKB); } { const q = dead ? "mgap" : "gap"; ov(u.uPA, u.uRPA, 7, a[q]); ov(u.uPB, u.uRPB, 8, b[q]); } bind(9, mirT.t, u.uTR); gl.uniform1f(u.uTRon, rolling ? 1 : 0); gl.uniform1f(u.uAway, gone ? 1 : 0); if (simOK) bind(6, simA.t, u.uSim); gl.uniform1f(u.uSimOn, simOK ? 1 : 0); gl.uniform4fv(u.uBox, box);
+    pr = P.water; u = pr.u; common(pr, t); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); bind(0, a.eye || grey, u.uA); bind(1, b.eye || a.eye || grey, u.uB); bind(2, a.mir || black, u.uMA); bind(3, b.mir || a.mir || black, u.uMB); { const mk = (v) => (gone && !dead && v.maskV) || v.mask; bind(4, mk(a) || black, u.uKA); bind(5, mk(b) || mk(a) || black, u.uKB); } { const q = dead ? "mgap" : "gap"; ov(u.uPA, u.uRPA, 7, a[q]); ov(u.uPB, u.uRPB, 8, b[q]); } bind(9, mirT.t, u.uTR); gl.uniform1f(u.uTRon, rolling ? 1 : under ? .3 : 0); gl.uniform1f(u.uAway, gone ? 1 : 0); if (simOK) bind(6, simA.t, u.uSim); gl.uniform1f(u.uSimOn, simOK ? 1 : 0); gl.uniform4fv(u.uBox, box);
     gl.uniform3fv(u.uNA, a.p); gl.uniform3fv(u.uNB, b.p); gl.uniform1f(u.uMix, mix); gl.uniform1f(u.uW, view.w === "ride" ? -1.15 : S.W); gl.uniform1f(u.uS, 1); gl.uniform3f(u.uOff, 0, 0, 0); if (u.uFish) { gl.uniform4fv(u.uFish, new Float32Array(fish.flatMap((f) => [f.x, f.y, f.a, f.ph]))); gl.uniform4fv(u.uFishB, new Float32Array(fish.flatMap((f) => [...f.c, f.s]))); }
     if (mix <= .001) gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     for (const m of view.w === "ride" ? [rideSea] : view.w === "live" ? [sea, pool] : [pool]) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n); } gl.enable(gl.DEPTH_TEST); if (rolling && !dead) drawTrain(a, b, mix, false, false); gl.depthMask(false);
     // live pictures
     pr = P.quad; u = pr.u; common(pr, t); bind(1, (mix > .5 ? b : a).eye || grey, u.uA); gl.uniform3fv(u.uNA, (mix > .5 ? b : a).p);
     for (const q of quads) { if (!(q.worlds || ["dead", "live"]).includes(view.w)) continue; const al = q.alphaFn ? q.alphaFn(view.w, t) : q.alpha; if (al <= 0) continue; const n = q.normal; if (n) { const c = q.centre; if ((cam.p[0] - c[0]) * n[0] + (cam.p[1] - c[1]) * n[1] + (cam.p[2] - c[2]) * n[2] < 0) continue; } if (q.glow) gl.blendFunc(gl.ONE, gl.ONE); else gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); bind(0, q.tex, u.uTex); gl.uniform1f(u.uMode, q.glow ? 1 : 0); gl.uniform1f(u.uGain, q.gain || 1); gl.uniform1f(u.uAlpha, al); gl.bindVertexArray(q.m.vao); gl.drawArrays(gl.TRIANGLES, 0, q.m.n); }
+    drawSprites(here, t, false);
     // petals, dust
     pr = P.petal; u = pr.u; gl.useProgram(pr.p); gl.uniformMatrix4fv(u.uM, false, M); gl.uniform1f(u.uT, t); gl.uniform1f(u.uPx, H * cam.f / 2); gl.uniform1f(u.uGust, T.gust); gl.uniform3fv(u.uRight, right); gl.uniform3fv(u.uUp, up); gl.uniform3fv(u.uC, cam.p); const I = (k, i) => { gl.uniform1f(u.uKind, k); gl.bindVertexArray(i.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, i.n); };
     if (view.w === "dead") { gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniform3f(u.uCol, 1, 1, 1); I(1, floaters); I(0, fall); }
