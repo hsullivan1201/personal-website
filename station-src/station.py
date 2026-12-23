@@ -513,6 +513,7 @@ def build(world):
     vault(dead); platforms(dead); mezzanine(dead); phone(dead); site_things(dead); mapcase(dead); tunnel(dead); small_things(dead); pids(6.4, 24., dead); pids(-6.4, 40., dead)
     if dead:
         roof_hole(); island(dead); fl = tree(); birds(); rng = np.random.default_rng(1)
+        import animals; animals.swan(); animals.ramp()
         on = np.abs(fl[:, 0]) > 4.3; fl[:, 2] = np.where(on, .012, -.44); fl = fl[on | (rng.random(len(fl)) < 1)]; petals(fl[on], rng, .02, 'petal'); np.save('/tmp/floaters.npy', fl[~on])
     else:
         car(-2.62, 27.2, number='1201'); car(-2.62, 50.5, number='1202')

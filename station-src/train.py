@@ -13,12 +13,7 @@ def wrap(f):
     return g
 station.car = wrap(station.car); build('live'); lights('live'); assert [tuple(s) for s in seen] == CARS, seen; names = {o.name for o in TRAIN}; print('train objects', len(TRAIN), flush=True)
 
-def geo(parts, path):
-    V, F, o = [], [], 0
-    for v, f in parts: V.append(v); F.append(np.asarray(f)+o); o += len(v)
-    V = np.concatenate(V); F = np.concatenate(F); q = np.round(V*300).astype(np.int64); assert abs(q).max() < 32768; u, inv = np.unique(q, axis=0, return_inverse=True); F = inv.reshape(-1)[F]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
-    with open(path, 'wb') as fh: np.array([len(u), len(F)], np.uint32).tofile(fh); u.astype(np.int16).tofile(fh); (b'' if len(u) % 2 == 0 else fh.write(b'\0\0')); F.astype(np.uint32).tofile(fh)
-    print(path, len(u), len(F), flush=True)
+geo = write_geo
 geo(station.PROXY, f'{out}/live.geo')
 # a clean closed shell per car: the detailed one has holes where the windows are
 half = [(0, 2.28), (.7, 2.235), (1.05, 2.185), (1.262, 2.085), (1.285, 2.02), (1.545, .14), (sx(-.55), -.55)]; sec = half+[(-x, z) for x, z in half[::-1][:-1]]; n = len(sec); parts = []
